@@ -1,12 +1,15 @@
-import { PaymentMethodPicker } from '../components/PaymentMethodPicker';
+import { paymentDetails } from '../lib/payment-details';
+import { birthdayOffer } from '../lib/birthday';
+import { getClientProfile } from '../data/clientProfile';
+import { ReceptionPayment, initialReceptionPayment } from '../components/ReceptionPayment';
 import { QuantityStepper } from '../components/QuantityStepper';
 import { Field } from '../components/Field';
-import { redeemGift, replaceRecord } from '../lib/reception-operations';
+import { paidOperation, replaceRecord } from '../lib/reception-operations';
 import { supportsTraining } from '../lib/training-kind';
 import { saleTrainerSelection } from '../lib/personal-training';
 import type { TrainingKind } from '../lib/training-kind';
 import { accessWindowLabel } from '../lib/registration';
-import { clientName, hiddenPhone } from '../lib/client-display';
+import { clientCard, clientName, hiddenPhone } from '../lib/client-display';
 import { demoStamp, nextDemoNow } from '../lib/demo-clock';
 import { Select } from '../components/Select';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -21,15 +24,15 @@ import { MembershipCard } from '../components/MembershipCard';
 import { CatalogSectionCard, CatalogSectionGrid } from '../components/CatalogSectionCard';
 import { MembershipCatalog } from '../components/MembershipCatalog';
 import { quantityLabel } from '../data/membership-kinds';
-import { memberCards } from '../data/admin';
+
 import { money, TODAY } from '../data/workspace';
 import type { DemoRecord } from '../data/workspace';
-import { paymentPlan, saleTotal } from '../lib/checkout';
-import type { PaymentMethod, PaymentParts } from '../lib/checkout';
+import { saleTotal } from '../lib/checkout';
 
 import { saleCatalog, saleSections, searchSaleCatalog } from '../lib/sale-catalog';
 import type { PlanSectionId, SaleCatalogItem, SaleSectionId } from '../lib/sale-catalog';
 export function SaleWorkspace({
+  onMember,
   members,
   initialMember,
   navigate,
@@ -41,6 +44,7 @@ export function SaleWorkspace({
   training = null,
   initialTrainerId = null,
 }: {
+  onMember?: (member: Member) => void;
   members: Member[];
   initialMember: Member | null;
   navigate: Navigate;
@@ -52,7 +56,7 @@ export function SaleWorkspace({
   training?: TrainingKind | null;
   initialTrainerId?: string | null;
 }) {
-  const { data, put, transact } = useWorkspace();
+  const { data, transact } = useWorkspace();
   const saleRoot = useRef<HTMLDivElement>(null);
   const submitArea = useRef<HTMLDivElement>(null);
   const [saleStep, setSaleStep] = useState<'client' | 'catalog' | 'payment'>(
@@ -66,16 +70,15 @@ export function SaleWorkspace({
   const [itemId, setItemId] = useState('');
   const [quantity, setQuantity] = useState('1');
   const [discount, setDiscount] = useState('0');
-  const [method, setMethod] = useState<PaymentMethod>('Безналичная оплата');
-  const [parts, setParts] = useState<PaymentParts>({ cash: 0, card: 0, gift: 0, credit: 0 });
-  const [giftId, setGiftId] = useState('');
-  const [printReceipt, setPrintReceipt] = useState(true);
+  const [payment, setPayment] = useState(initialReceptionPayment);
+  const [review, setReview] = useState<DemoRecord | null>(null);
+  const { method } = payment;
   const [receipt, setReceipt] = useState<DemoRecord | null>(null);
   const [receiptOpen, setReceiptOpen] = useState(false);
   const closeReceipt = useCallback(() => setReceiptOpen(false), []);
   const [done, setDone] = useState(false);
   const [error, setError] = useState('');
-  const [debt, setDebt] = useState(0);
+
   useEffect(() => {
     if (saleStep !== 'payment' || !saleRoot.current || saleRoot.current.clientWidth > 740) return;
     const frame = requestAnimationFrame(() => submitArea.current?.scrollIntoView({ block: 'end' }));
@@ -113,139 +116,147 @@ export function SaleWorkspace({
         ),
       ));
   const currentSection = saleSections.find((section) => section.id === sectionId);
+  const birthday =
+    member && item && isPlan
+      ? birthdayOffer(data, member.id, getClientProfile(member, data).birthDate, TODAY, item.id)
+      : null;
+  const birthdayPercent = done
+    ? Number(receipt?.birthday ? receipt.discount : 0)
+    : birthday?.percent || 0;
+  const appliedDiscount = birthdayPercent || Number(discount);
   let pricing = { base: 0, discount: 0, total: 0 };
   let calculationError = '';
   try {
-    if (item) pricing = saleTotal(Number(item.price), Number(quantity), Number(discount));
+    if (item) pricing = saleTotal(Number(item.price), Number(quantity), appliedDiscount);
   } catch (err) {
     calculationError = err instanceof Error ? err.message : 'Проверьте сумму.';
   }
-  useEffect(() => setParts({ cash: 0, card: pricing.total, gift: 0, credit: 0 }), [pricing.total]);
-  const gift = (data['gift-cards'] || []).find(
-    (row) => row.id === giftId && row.status === 'Активна',
+  useEffect(() => setPayment(initialReceptionPayment()), [memberId, itemId]);
+  useEffect(
+    () =>
+      setPayment((previous) =>
+        previous.method === 'Составная оплата'
+          ? {
+              ...previous,
+              confirmedCompany: '',
+              parts: { cash: 0, card: pricing.total, gift: 0, credit: 0 },
+            }
+          : previous,
+      ),
+    [pricing.total],
   );
   const clearResult = () => {
     setDone(false);
     setError('');
     setReceipt(null);
     setReceiptOpen(false);
-    setDebt(0);
+    setReview(null);
   };
-  const confirm = () => {
-    if (!member || !item || done || calculationError) return;
-    try {
+  const prepareSale = (current: typeof data, id: string, stamp: string) => {
+    if (!member || !item || done || calculationError) throw new Error('Проверьте покупку.');
+    if (isPersonalPlan && (!personalTrainer || item.trainerCategory !== personalTrainer.categoryId))
+      throw new Error('Выберите персональный абонемент категории закреплённого тренера.');
+    const source = saleCatalog(current, training, personalTrainer?.categoryId || null).find(
+      (entry) => entry.record.id === item.id,
+    )?.record;
+    if (!source || source.price !== item.price)
+      throw new Error('Цена или доступность изменились. Выберите позицию снова.');
+    if (
+      category === 'Товары' &&
+      (!Number.isFinite(Number(source.stock)) || Number(source.stock) < Number(quantity))
+    )
+      throw new Error('Недостаточно товара. Уменьшите количество.');
+    if (
+      birthdayPercent &&
+      birthdayOffer(current, member.id, getClientProfile(member, current).birthDate, TODAY, item.id)
+        ?.percent !== birthdayPercent
+    )
+      throw new Error('Проверьте доступность скидки ко дню рождения.');
+    const details: DemoRecord = {
+      id,
+      name: item.name,
+      description: item.short || item.description || item.name,
+      category,
+      itemId: item.id,
+      kindId: item.kindId || '',
+      trainerId: isPersonalPlan ? personalTrainer?.id || '' : '',
+      date: stamp.slice(0, 10),
+      time: stamp.slice(11),
+      cashier: employeeName,
+      club: clubName.split(' · ').at(-1) || 'Центральный',
+      client: clientName(member),
+      memberId,
+      card: clientCard(member) || 'Не выдана',
+      basePrice: String(pricing.base),
+      discount: String(appliedDiscount),
+      birthday: birthdayPercent ? birthday!.anniversary : '',
+      discountAmount: String(pricing.discount),
+      quantity,
+    };
+    let next = paidOperation(current, details, pricing.total, payment, members);
+    if (isPlan) {
+      next = replaceRecord(next, 'issued-plans', {
+        ...item,
+        id: 'issued-' + id,
+        memberId,
+        issued: TODAY,
+        saleId: id,
+        purchasePrice: String(pricing.total),
+        club: details.club,
+        ...(isPersonalPlan && personalTrainer
+          ? { trainerId: personalTrainer.id, trainerCategory: personalTrainer.categoryId }
+          : {}),
+      });
       if (
         isPersonalPlan &&
-        (!personalTrainer || item.trainerCategory !== personalTrainer.categoryId)
+        personalTrainer &&
+        !assignedTrainers.some((t) => t.id === personalTrainer.id)
       )
-        throw new Error('Выберите персональный абонемент категории закреплённого тренера.');
-      const payment = paymentPlan(
-        pricing.total,
-        method,
-        parts,
-        gift ? Number(gift.balance) : undefined,
-      );
-      if (
-        category === 'Товары' &&
-        (!Number.isFinite(Number(item.stock)) || Number(item.stock) < Number(quantity))
-      )
-        throw new Error('Недостаточно товара. Уменьшите количество.');
-      const id = demoId('sale');
-      const paid = Math.round((pricing.total - payment.credit) * 100) / 100;
-      const stamp = demoStamp(nextDemoNow());
-      const details: DemoRecord = {
-        id,
-        name: item.name,
-        description: item.short || item.description || item.name,
-        category,
-        itemId: item.id,
-        kindId: item.kindId || '',
-        trainerId: isPersonalPlan ? personalTrainer?.id || '' : '',
-        date: stamp.slice(0, 10),
-        time: stamp.slice(11),
-        cashier: employeeName,
-        receiptNumber: printReceipt ? `DEMO-${id.slice(-8).toUpperCase()}` : '',
-        club: clubName.split(' · ').at(-1) || 'Центральный',
-        client: member.fullName || member.name,
-        memberId,
-        amount: String(paid),
-        total: String(pricing.total),
-        basePrice: String(pricing.base),
-        discount: String(discount),
-        discountAmount: String(pricing.discount),
-        quantity,
-        method,
-        cashAmount: String(payment.cash),
-        cardAmount: String(payment.card),
-        giftAmount: String(payment.gift),
-        creditAmount: String(payment.credit),
-        status: payment.credit ? (paid ? 'Частичная оплата' : 'В долг') : 'Оплачено',
-        receiptRequested: String(printReceipt),
-      };
-      transact((current) => {
-        const next = replaceRecord(current, 'ledger', details);
-        return payment.gift && gift
-          ? redeemGift(next, gift.id, payment.gift, {
-              id: `sale-gift:${id}`,
-              date: stamp,
-              name: 'Оплата покупки',
-              comment: item.name,
-              saleId: id,
-            })
-          : next;
+        next = replaceRecord(next, 'personal-clients', {
+          id: personalTrainer.id + ':' + memberId,
+          memberId,
+          trainerId: personalTrainer.id,
+          goal: '',
+        });
+    } else if (category === 'Товары')
+      next = replaceRecord(next, 'retail-products', {
+        ...source,
+        stock: String(Number(source.stock) - Number(quantity)),
       });
-      if (payment.credit)
-        put('receivables', {
-          id: `debt-${id}`,
-          memberId,
-          name: member.name,
-          saleId: id,
-          amount: String(payment.credit),
-          date: TODAY,
-          status: 'Не погашено',
-        });
-      if (isPlan) {
-        put('issued-plans', {
-          ...item,
-          id: demoId('issued'),
-          memberId,
-          issued: TODAY,
-          saleId: id,
-          purchasePrice: String(pricing.total),
-          club: details.club,
-          ...(isPersonalPlan && personalTrainer
-            ? { trainerId: personalTrainer.id, trainerCategory: personalTrainer.categoryId }
-            : {}),
-        });
-        if (
-          isPersonalPlan &&
-          personalTrainer &&
-          !assignedTrainers.some((trainer) => trainer.id === personalTrainer.id)
-        )
-          put('personal-clients', {
-            id: `${personalTrainer.id}:${memberId}`,
-            memberId,
-            trainerId: personalTrainer.id,
-            goal: '',
-          });
-      } else if (category === 'Товары')
-        put('retail-products', { ...item, stock: String(Number(item.stock) - Number(quantity)) });
-      else put('issued-services', { ...item, id: demoId('service'), memberId, issued: TODAY });
-      if (printReceipt) {
-        const next = {
-          ...details,
-          id: `receipt-${id}`,
-          saleId: id,
-          card: member.cardNumber ?? memberCards[member.id] ?? String(member.id + 99000),
-        };
-        put('receipts', next);
-        setReceipt(next);
-      }
-      setDebt(payment.credit);
+    else
+      next = replaceRecord(next, 'issued-services', {
+        ...item,
+        id: 'service-' + id,
+        memberId,
+        issued: TODAY,
+      });
+    return next;
+  };
+  const showReview = () => {
+    try {
+      const proposed = prepareSale(data, demoId('sale'), TODAY + 'T00:00');
+      setReview(proposed.ledger.at(-1)!);
+      setError('');
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
+  const confirm = () => {
+    if (!review || done) return;
+    try {
+      const stamp = demoStamp(nextDemoNow());
+      let saved: DemoRecord | null = null;
+      transact((current) => {
+        const next = prepareSale(current, review.id, stamp);
+        saved = next.receipts.at(-1)!;
+        return next;
+      });
+      setReceipt(saved);
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Не удалось подтвердить продажу.');
+      setError((err as Error).message);
     }
+    setReview(null);
   };
   const openSection = (id: SaleSectionId | null) => {
     setSectionId(id);
@@ -308,6 +319,13 @@ export function SaleWorkspace({
   };
   return (
     <div ref={saleRoot} className={`sale-workspace sale-step-${saleStep}`}>
+      {member && onMember && (
+        <div className="ws-actions">
+          <Button variant="ghost" onClick={() => onMember(member)}>
+            <ArrowLeft size={18} />К карточке клиента
+          </Button>
+        </div>
+      )}
       <nav className="sale-step-nav" aria-label="Шаги продажи">
         {(['client', 'catalog', 'payment'] as const).map((step, index) => (
           <button
@@ -349,7 +367,7 @@ export function SaleWorkspace({
                     setClientSearchOpen(false);
                     setSaleStep('catalog');
                     setDiscount('0');
-                    setGiftId('');
+
                     clearResult();
                   }}
                 />
@@ -357,9 +375,7 @@ export function SaleWorkspace({
               {member && (
                 <div className="checkout-client">
                   <strong>{member.fullName || member.name}</strong>
-                  <span>
-                    Карта {member.cardNumber ?? memberCards[member.id] ?? String(member.id + 99000)}
-                  </span>
+                  <span>Карта {clientCard(member) || 'не выдана'}</span>
                   <span>
                     {hidePhones ? hiddenPhone(member.phone) : member.phone} · {member.email}
                   </span>
@@ -588,8 +604,7 @@ export function SaleWorkspace({
                       <div className="checkout-summary">
                         <strong>{item.name}</strong>
                         <span>
-                          {clientName(member)} · карта{' '}
-                          {member.cardNumber ?? memberCards[member.id] ?? String(member.id + 99000)}
+                          {clientName(member)} · карта {clientCard(member) || 'не выдана'}
                         </span>
                         <span>За единицу: {money(item.price)}</span>
                         {isPersonalPlan && personalTrainer && (
@@ -607,11 +622,7 @@ export function SaleWorkspace({
                           </div>
                           <div>
                             <dt>Номер карты</dt>
-                            <dd>
-                              {member.cardNumber ??
-                                memberCards[member.id] ??
-                                String(member.id + 99000)}
-                            </dd>
+                            <dd>{clientCard(member) || 'не выдана'}</dd>
                           </div>
                           <div>
                             <dt>Контакты</dt>
@@ -649,104 +660,41 @@ export function SaleWorkspace({
                             }}
                           />
                         )}
-                        <Field className="form-field" label={<> Применить скидку </>}>
-                          <Select
-                            value={discount}
-                            disabled={done}
-                            onChange={(e) => {
-                              setDiscount(e.target.value);
-                              setError('');
-                            }}
-                          >
-                            <option value="0">Без скидки</option>
-                            <option value="5">5% · пример</option>
-                            <option value="10">10% · пример</option>
-                            <option value="15">15% · пример</option>
-                          </Select>
-                        </Field>
-                      </div>
-                      <label className="ws-checkbox">
-                        <input
-                          type="checkbox"
-                          checked={printReceipt}
-                          disabled={done}
-                          onChange={(e) => setPrintReceipt(e.target.checked)}
-                        />
-                        Печатать чек
-                      </label>
-
-                      <PaymentMethodPicker
-                        value={method}
-                        disabled={done}
-                        onChange={(value) => {
-                          setMethod(value);
-                          setError('');
-                        }}
-                      />
-                      {method === 'Составная оплата' && (
-                        <div className="ws-fields">
-                          {(['cash', 'card', 'gift', 'credit'] as const).map((key, index) => (
-                            <Field
-                              className="form-field"
-                              key={key}
-                              label={
-                                <>
-                                  {
-                                    [
-                                      'Наличными, ₽',
-                                      'Безналично, ₽',
-                                      'Подарочной картой, ₽',
-                                      'В долг, ₽',
-                                    ][index]
-                                  }
-                                </>
-                              }
+                        {birthdayPercent ? (
+                          <Notice tone="success">
+                            Скидка ко дню рождения · {birthdayPercent}%
+                          </Notice>
+                        ) : (
+                          <Field className="form-field" label="Применить скидку">
+                            <Select
+                              value={discount}
+                              disabled={done}
+                              onChange={(e) => {
+                                setDiscount(e.target.value);
+                                setError('');
+                              }}
                             >
-                              <input
-                                type="number"
-                                min="0"
-                                step="0.01"
-                                disabled={done}
-                                value={parts[key]}
-                                onChange={(e) => {
-                                  setParts({ ...parts, [key]: Number(e.target.value) });
-                                  setError('');
-                                }}
-                              />
-                            </Field>
-                          ))}
-                        </div>
+                              <option value="0">Без скидки</option>
+                              <option value="5">5% · пример</option>
+                              <option value="10">10% · пример</option>
+                              <option value="15">15% · пример</option>
+                            </Select>
+                          </Field>
+                        )}
+                      </div>
+                      {!done && (
+                        <ReceptionPayment
+                          member={member}
+                          members={members}
+                          accounts
+                          value={payment}
+                          total={pricing.total}
+                          onChange={(v) => {
+                            setPayment(v);
+                            setError('');
+                          }}
+                        />
                       )}
-                      {(method === 'Подарочная карта' ||
-                        (method === 'Составная оплата' && parts.gift > 0)) && (
-                        <Field className="form-field" label={<> Подарочная карта </>}>
-                          <Select
-                            value={giftId}
-                            disabled={done}
-                            onChange={(e) => {
-                              setGiftId(e.target.value);
-                              setError('');
-                            }}
-                          >
-                            <option value="">Выберите демокарту</option>
-                            {(data['gift-cards'] || [])
-                              .filter((row) => row.status === 'Активна')
-                              .map((row) => (
-                                <option key={row.id} value={row.id}>
-                                  {row.name} · остаток {money(row.balance)}
-                                </option>
-                              ))}
-                          </Select>
-                        </Field>
-                      )}
-                      {(method === 'В кредит' ||
-                        (method === 'Составная оплата' && parts.credit > 0)) && (
-                        <Notice>
-                          Неоплаченная часть будет записана как задолженность выбранного клиента.
-                          Это демонстрационный сценарий.
-                        </Notice>
-                      )}
-
                       {(error || calculationError) && (
                         <p className="ws-error" role="alert">
                           {error || calculationError}
@@ -765,8 +713,8 @@ export function SaleWorkspace({
                       )}
                     </div>
                     <div className="ws-actions">
-                      <Button disabled={done || !!calculationError} onClick={confirm}>
-                        {done ? 'Продажа сохранена' : 'Подтвердить демопродажу'}
+                      <Button disabled={done || !!calculationError} onClick={showReview}>
+                        {done ? 'Продажа сохранена' : 'Проверить и подтвердить'}
                       </Button>
                       {done && receipt && (
                         <Button variant="secondary" onClick={() => setReceiptOpen(true)}>
@@ -779,7 +727,7 @@ export function SaleWorkspace({
                       <Notice tone="success">
                         Продажа сохранена в кассе и финансах клиента.
                         {isPlan && ' Карта добавлена клиенту.'}
-                        {debt > 0 && ` Задолженность: ${money(debt)}.`}
+                        {receipt && ' Чек ' + receipt.receiptNumber + '.'}
                       </Notice>
                     )}
                   </div>
@@ -794,44 +742,86 @@ export function SaleWorkspace({
           </section>
         )}
       </div>
+      {review && (
+        <Modal
+          title="Подтвердить продажу?"
+          subtitle={review.client}
+          onClose={() => setReview(null)}
+        >
+          <div className="modal-scroll-body ws-stack">
+            <h3>
+              {review.name} × {review.quantity}
+            </h3>
+            <dl className="ws-facts">
+              {Object.entries({
+                Стоимость: money(review.basePrice),
+                Скидка: money(review.discountAmount),
+                Итого: money(review.total),
+                'Способ оплаты': review.method,
+                ...paymentDetails(review),
+              }).map(([label, v]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="modal-actions">
+            <Button variant="secondary" onClick={() => setReview(null)}>
+              <ArrowLeft size={16} />
+              Исправить
+            </Button>
+            <Button onClick={confirm}>Подтвердить продажу</Button>
+          </div>
+        </Modal>
+      )}
       {receiptOpen && receipt && (
         <Modal
           title="Демонстрационный чек"
           subtitle="Не является фискальным документом"
           onClose={closeReceipt}
         >
-          <dl className="ws-facts">
-            <div>
-              <dt>Клиент</dt>
-              <dd>{receipt.client}</dd>
-            </div>
-            <div>
-              <dt>Карта</dt>
-              <dd>{receipt.card}</dd>
-            </div>
-            <div>
-              <dt>Покупка</dt>
-              <dd>
-                {receipt.name} × {receipt.quantity}
-              </dd>
-            </div>
-            <div>
-              <dt>Скидка</dt>
-              <dd>{money(receipt.discountAmount)}</dd>
-            </div>
-            <div>
-              <dt>Итого</dt>
-              <dd>{money(receipt.total)}</dd>
-            </div>
-            <div>
-              <dt>Оплата</dt>
-              <dd>{receipt.method}</dd>
-            </div>
-            <div>
-              <dt>Задолженность</dt>
-              <dd>{money(receipt.creditAmount)}</dd>
-            </div>
-          </dl>
+          <div className="modal-scroll-body">
+            <dl className="ws-facts">
+              <div>
+                <dt>Клиент</dt>
+                <dd>{receipt.client}</dd>
+              </div>
+              <div>
+                <dt>Карта</dt>
+                <dd>{receipt.card}</dd>
+              </div>
+              <div>
+                <dt>Покупка</dt>
+                <dd>
+                  {receipt.name} × {receipt.quantity}
+                </dd>
+              </div>
+              <div>
+                <dt>Скидка</dt>
+                <dd>{money(receipt.discountAmount)}</dd>
+              </div>
+              <div>
+                <dt>Итого</dt>
+                <dd>{money(receipt.total)}</dd>
+              </div>
+              <div>
+                <dt>Оплата</dt>
+                <dd>{receipt.method}</dd>
+              </div>
+              <div>
+                <dt>Номер чека</dt>
+                <dd>{receipt.receiptNumber}</dd>
+              </div>
+              {Object.entries(paymentDetails(receipt)).map(([label, v]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
+            </dl>
+          </div>
         </Modal>
       )}
     </div>

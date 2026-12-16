@@ -14,7 +14,7 @@ import { ReportFilterBar } from '../components/ReportFilterBar';
 import { PhoneAction, RowActions } from '../components/RecordActions';
 import { displayNumber, displayDuration } from '../lib/display-format';
 import type { Navigate } from '../components/WorkspaceUI';
-import { Download, RotateCcw } from 'lucide-react';
+import { ArrowLeft, Download, RotateCcw } from 'lucide-react';
 import type { Member, Visit } from '../types';
 import { useWorkspace } from '../components/WorkspaceProvider';
 import { DataTable, Empty, Notice, Stats, Tabs } from '../components/WorkspaceUI';
@@ -89,7 +89,12 @@ export function StatisticsWorkspace({
     return (
       <Empty
         title="Такого отчёта нет"
-        action={<Button onClick={() => onReport(null)}>Вернуться к статистике</Button>}
+        action={
+          <Button onClick={() => onReport(null)}>
+            <ArrowLeft size={16} />
+            Вернуться к статистике
+          </Button>
+        }
       />
     );
   return (

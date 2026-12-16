@@ -1,3 +1,5 @@
+import { isManagementRole } from '../lib/staff-rules';
+import { birthdayRule } from '../lib/birthday';
 import { Field } from '../components/Field';
 import { Select } from '../components/Select';
 import { useCallback, useMemo, useState } from 'react';
@@ -453,6 +455,7 @@ export function PayrollWorkspace({ navigate }: { navigate: Navigate }) {
   );
 }
 
+const scheduleEditing = 'Редактировать расписание';
 const rights = [
   'Просматривать клиентов',
   'Изменять клиентов',
@@ -469,6 +472,7 @@ const rights = [
   'Настраивать сценарии заявок',
   'Работать с кассой',
   'Вести расчёт зарплаты',
+  scheduleEditing,
 ];
 const defaultRights: Record<string, string[]> = {
   administrator: rights.slice(0, 5),
@@ -498,7 +502,11 @@ export function RolesWorkspace() {
   const [message, setMessage] = useState('');
   const selected = roles.find((value) => value.id === role)!;
   const stored = data.permissions?.find((row) => row.id === role);
-  const values = stored ? stored.rights.split('|') : defaultRights[role];
+  const values = stored
+    ? stored.rights.split('|')
+    : rights.filter((right) =>
+        right === scheduleEditing ? isManagementRole(role) : defaultRights[role].includes(right),
+      );
   return (
     <div className="ws-stack">
       <Notice>
@@ -1016,7 +1024,15 @@ export function PreferencesWorkspace({ section, name }: { section: AdminSectionI
         </section>
       </div>
     );
-  const tabs = ['Основные', 'Клубы', 'Расписание', 'Абонементы', 'Персонал', 'Журналы'];
+  const tabs = [
+    'Основные',
+    'Клубы',
+    'Расписание',
+    'Абонементы',
+    'День рождения',
+    'Персонал',
+    'Журналы',
+  ];
   return (
     <div className="ws-stack">
       <section className="panel ws-panel">
@@ -1030,7 +1046,9 @@ export function PreferencesWorkspace({ section, name }: { section: AdminSectionI
           label="Настройки системы"
         />
         <div className="ws-panel-body ws-stack">
-          {tab === 'Основные' ? (
+          {tab === 'День рождения' ? (
+            <BirthdaySettings />
+          ) : tab === 'Основные' ? (
             <>
               <h2>Оформление клуба</h2>
               <p className="ws-muted">
@@ -1126,5 +1144,87 @@ export function PreferencesWorkspace({ section, name }: { section: AdminSectionI
         </div>
       </section>
     </div>
+  );
+}
+
+function BirthdaySettings() {
+  const { data, put } = useWorkspace();
+  const [rule, setRule] = useState(() => birthdayRule(data));
+  const [message, setMessage] = useState('');
+  const selected = rule.plans.split(',').filter(Boolean);
+  const update = (key: string, value: string) => {
+    setRule({ ...rule, [key]: value });
+    setMessage('');
+  };
+  return (
+    <>
+      <h2>Скидка ко дню рождения</h2>
+      <p className="ws-muted">
+        Напоминание показывается при регистрации. Пока размер скидки пуст, стоимость покупки не
+        меняется.
+      </p>
+      <form
+        className="ws-stack"
+        onSubmit={(event) => {
+          event.preventDefault();
+          put('preferences', rule);
+          setMessage('Настройки скидки сохранены.');
+        }}
+      >
+        <div className="ws-fields">
+          {Object.entries({
+            before: 'Дней до дня рождения',
+            after: 'Дней после',
+            percent: 'Скидка, %',
+            limit: 'Покупок за период',
+          }).map(([key, label]) => (
+            <Field key={key} label={label}>
+              <input
+                type="number"
+                step={key === 'percent' ? '0.01' : '1'}
+                min={key === 'limit' ? 1 : 0}
+                max={key === 'percent' ? 100 : key === 'limit' ? undefined : 182}
+                required={key !== 'percent'}
+                value={rule[key]}
+                onChange={(e) => update(key, e.target.value)}
+              />
+            </Field>
+          ))}
+        </div>
+        <Field label="Абонементы для скидки">
+          <Select value={rule.mode} onChange={(e) => update('mode', e.target.value)}>
+            <option value="exclude">Все, кроме отмеченных</option>
+            <option value="include">Только отмеченные</option>
+          </Select>
+        </Field>
+        <details>
+          <summary>Выбрать тарифы · {selected.length}</summary>
+          {data.plans
+            .filter((p) => p.status === 'Опубликован')
+            .map((plan) => (
+              <label key={plan.id} className="registration-supervision-check">
+                <input
+                  type="checkbox"
+                  checked={selected.includes(plan.id)}
+                  onChange={(e) =>
+                    update(
+                      'plans',
+                      (e.target.checked
+                        ? [...selected, plan.id]
+                        : selected.filter((id) => id !== plan.id)
+                      ).join(','),
+                    )
+                  }
+                />
+                {plan.name} · {money(plan.price)}
+              </label>
+            ))}
+        </details>
+        <div className="ws-actions">
+          <Button type="submit">Сохранить</Button>
+        </div>
+        {message && <Notice tone="success">{message}</Notice>}
+      </form>
+    </>
   );
 }

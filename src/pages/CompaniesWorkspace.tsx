@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { ArrowLeft, Plus } from 'lucide-react';
-import type { DemoUser } from '../types';
+import { CompanyEmployees } from './CompanyEmployees';
+import type { DemoUser, Member } from '../types';
 import { money } from '../data/workspace';
 import { canTopUpCompany, companyBalance } from '../lib/company-accounts';
 import { useWorkspace } from '../components/WorkspaceProvider';
@@ -20,12 +21,18 @@ import type { Navigate } from '../components/WorkspaceUI';
 import '../styles/companies.css';
 
 export function CompaniesWorkspace({
+  members,
+  onImport,
+  onMember,
   user,
   clubName,
   recordId,
   onRecord,
   navigate,
 }: {
+  members: Member[];
+  onImport?: (updated: Member[], linked: Member[], comment: string) => void;
+  onMember: (member: Member) => void;
   user: DemoUser;
   clubName: string;
   recordId: string | null;
@@ -121,15 +128,26 @@ export function CompaniesWorkspace({
               </Notice>
             )}
           </section>
+          {mayTopUp && (
+            <CompanyEmployees
+              hidePhones={user.role === 'administrator'}
+              key={company.id}
+              company={company}
+              staff={user.name}
+              members={members}
+              onMember={onMember}
+              onImport={onImport}
+            />
+          )}
           <section className="panel ws-panel-body ws-stack">
             <div className="company-heading">
-              <h2>История пополнений</h2>
+              <h2>История операций</h2>
               <Button variant="ghost" onClick={() => navigate('cash')}>
                 Журнал кассы
               </Button>
             </div>
             <DataTable
-              tableLabel="История пополнений счёта компании"
+              tableLabel="История операций по счёту компании"
               rows={operations}
               onOpen={setDetail}
               columns={[
@@ -138,21 +156,25 @@ export function CompaniesWorkspace({
                   label: 'Дата',
                   render: (row) => `${row.date.split('-').reverse().join('.')} · ${row.time}`,
                 },
-                { key: 'amount', label: 'Зачислено', render: (row) => money(row.amount) },
+                {
+                  key: 'amount',
+                  label: 'Сумма',
+                  render: (row) => (row.direction === 'debit' ? '−' : '+') + money(row.amount),
+                },
                 { key: 'method', label: 'Оплата' },
                 { key: 'club', label: 'Клуб' },
                 { key: 'cashier', label: 'Сотрудник' },
               ]}
               empty={
                 <Empty
-                  title="Пополнений пока нет"
-                  text="После зачисления здесь появятся сумма, способ оплаты и сотрудник."
+                  title="Операций пока нет"
+                  text="После пополнения или списания здесь появятся сумма, способ оплаты и сотрудник."
                 />
               }
             />
             <p className="ws-muted">
               Начальный остаток демопримера: {money(company.openingBalance)}. В историю входят
-              пополнения, выполненные в этом прототипе.
+              пополнения и списания в этом прототипе.
             </p>
           </section>
         </>
@@ -226,7 +248,11 @@ export function CompaniesWorkspace({
       )}
       {detail && (
         <Modal
-          title="Пополнение счёта компании"
+          title={
+            detail.direction === 'debit'
+              ? 'Списание со счёта компании'
+              : 'Пополнение счёта компании'
+          }
           subtitle={`${company?.name} · ${detail.account}`}
           onClose={() => setDetail(null)}
         >
@@ -235,7 +261,7 @@ export function CompaniesWorkspace({
               {Object.entries({
                 Операция: detail.id,
                 Дата: `${detail.date} · ${detail.time}`,
-                Зачислено: money(detail.amount),
+                [detail.direction === 'debit' ? 'Списано' : 'Зачислено']: money(detail.amount),
                 'Остаток после операции': money(detail.balance),
                 Оплата: detail.method,
                 Клуб: detail.club,

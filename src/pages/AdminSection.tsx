@@ -61,6 +61,8 @@ export function AdminSection({
   screenLocked,
   navigate,
   onMember,
+  onReverseVisit,
+  onImport,
   onRegister,
   onBack,
 }: {
@@ -79,6 +81,8 @@ export function AdminSection({
   screenLocked?: boolean;
   navigate: Navigate;
   onMember: (member: Member) => void;
+  onReverseVisit?: (member: Member, passId: string, visit: Visit, reason: string) => void;
+  onImport?: (updated: Member[], linked: Member[], comment: string) => void;
   onRegister: RegisterVisit;
   onBack: () => void;
 }) {
@@ -86,6 +90,9 @@ export function AdminSection({
   if (section === 'companies')
     return (
       <CompaniesWorkspace
+        members={members}
+        onMember={onMember}
+        onImport={onImport}
         user={user}
         clubName={clubName}
         recordId={recordId}
@@ -187,6 +194,8 @@ export function AdminSection({
   if (section === 'registration')
     return (
       <RegistrationWorkspace
+        visits={visits}
+        onReverseVisit={onReverseVisit}
         key={member?.id ?? 'no-client'}
         user={user}
         hasHeaderSearch={user.role === 'administrator'}
@@ -202,6 +211,7 @@ export function AdminSection({
   if (section === 'services')
     return (
       <SaleWorkspace
+        onMember={onMember}
         key={`${member?.id || ''}:${saleTraining || ''}:${saleTrainerId || ''}`}
         initialTrainerId={saleTrainerId}
         training={saleTraining}

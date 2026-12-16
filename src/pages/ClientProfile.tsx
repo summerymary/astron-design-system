@@ -1,3 +1,12 @@
+import { CancelVisitDialog } from '../components/CancelVisitDialog';
+import { membershipVisits } from '../lib/membership-visit-history';
+import { X } from 'lucide-react';
+import { ClientAccountDialog } from '../components/ClientAccountDialog';
+import { NewMemberDialog } from '../components/NewMemberDialog';
+import { CancelBookingButton } from '../components/CancelBookingButton';
+import { birthdayRule } from '../lib/birthday';
+import { benefitStatus } from '../lib/member-record';
+import { clientFinanceTotals } from '../lib/client-finance';
 import { ClientFinanceJournal } from '../components/ClientFinanceJournal';
 import { ReviewJournal } from '../components/ReviewJournal';
 import { ClientBookingDialog } from '../components/ClientBookingDialog';
@@ -106,13 +115,17 @@ export function ClientProfile({
 }) {
   const { data, put } = useWorkspace();
   const profile = getClientProfile(member, data);
+  const birthday = birthdayRule(data);
+  const company = data.companies.find((c) => c.id === member.companyId);
+  const debt = clientFinanceTotals(member, members, data).debt;
   const clientAge = ageOnDate(profile.birthDate, TODAY);
   const [bookingOpen, setBookingOpen] = useState(false);
   const [bookingFeedback, setBookingFeedback] = useState('');
+  const [accountPanel, setAccountPanel] = useState<'family' | 'topup' | null>(null);
   const [restoring, setRestoring] = useState(false);
   const [openedPassId, setOpenedPassId] = useState<string | null>(null);
   const [tab, setTab] = useState<ClientTabId>('subscriptions');
-  const [form, setForm] = useState<'edit' | 'comment' | null>(null);
+  const [form, setForm] = useState<'edit' | 'comment' | 'issue' | null>(null);
   const closeForm = useCallback(() => setForm(null), []);
   const notes = (data.comments || []).filter((row) => row.memberId === String(member.id));
   const eventBookings = data.events
@@ -159,6 +172,11 @@ export function ClientProfile({
       })),
   ];
   const shownSubscriptions = subscriptions.filter((s) => filter === 'all' || s.status === filter);
+  const [reversing, setReversing] = useState<{ visit: Visit; passId: string } | null>(null);
+  const visitPass = (visit: Visit) =>
+    subscriptions.find(
+      (p) => membershipVisits(member, p.id, [visit], data).length === 1 && p.used > 0,
+    );
   const sortedVisits = [...visits].sort((a, b) => b.enteredAt.localeCompare(a.enteredAt));
   const activeCount = subscriptions.filter((s) => s.status === 'active').length;
   const daysInClub = countDaysInClub(member.joined);
@@ -171,8 +189,11 @@ export function ClientProfile({
       <strong>{money(profile.balance)}</strong>
       {canOperate && (
         <div>
-          <Button variant="ghost" onClick={() => setPreviewAction('Пополнение счёта')}>
+          <Button variant="ghost" onClick={() => setAccountPanel('topup')}>
             Пополнить <Plus size={12} />
+          </Button>
+          <Button variant="ghost" onClick={() => setAccountPanel('family')}>
+            Семейный доступ
           </Button>
           <Button variant="ghost" onClick={() => setPreviewAction('Возврат средств')}>
             Возврат
@@ -183,7 +204,7 @@ export function ClientProfile({
   );
   return (
     <div className="client-page">
-      <Back hideIcon className="client-return-link" onClick={onBack}>
+      <Back className="client-return-link" onClick={onBack}>
         {backLabel === 'Назад' ? 'Вернуться' : backLabel}
       </Back>
       <div className="client-page-grid">
@@ -210,7 +231,7 @@ export function ClientProfile({
                     {member.archived && <span className="client-info-status">В архиве</span>}
                     <span>
                       <CreditCard size={13} />
-                      Карта <b>{profile.card}</b>
+                      Карта <b>{profile.card || 'не выдана'}</b>
                     </span>
                   </div>
                 </div>
@@ -229,9 +250,11 @@ export function ClientProfile({
                       icon={<MoreHorizontal size={19} />}
                     >
                       <div>
-                        <button type="button" onClick={() => setRestoring(true)}>
-                          Восстановить карту
-                        </button>
+                        {profile.card && (
+                          <button type="button" onClick={() => setRestoring(true)}>
+                            Восстановить карту
+                          </button>
+                        )}
                         <button type="button" onClick={() => onAction('gift-cards')}>
                           Продать подарочную карту
                         </button>
@@ -256,16 +279,18 @@ export function ClientProfile({
                   <Fact label="Телефон">
                     <span className="client-phone">
                       {phoneHidden ? hiddenPhone(member.phone) : member.phone}
-                      <IconButton
-                        variant="secondary"
-                        label="Позвонить клиенту"
-                        title="Позвонить клиенту"
-                        onClick={() => {
-                          setPreviewAction('Звонок клиенту');
-                        }}
-                      >
-                        <Phone size={18} />
-                      </IconButton>
+                      {member.phone && member.phone !== 'Не указан' && (
+                        <IconButton
+                          variant="secondary"
+                          label="Позвонить клиенту"
+                          title="Позвонить клиенту"
+                          onClick={() => {
+                            setPreviewAction('Звонок клиенту');
+                          }}
+                        >
+                          <Phone size={18} />
+                        </IconButton>
+                      )}
                     </span>
                   </Fact>
                   <Fact label="Дата рождения">
@@ -284,9 +309,31 @@ export function ClientProfile({
                     )}
                   </Fact>
                   <Fact label="Пол">{profile.gender}</Fact>
-                  <Fact label="Организация">{profile.organization}</Fact>
+                  <Fact label="Организация">{company?.name || profile.organization}</Fact>
                 </dl>
               </div>
+              {!profile.card && canOperate && (
+                <div className="ws-actions">
+                  <Button variant="secondary" onClick={() => setForm('issue')}>
+                    <CreditCard size={18} />
+                    Выдать карту
+                  </Button>
+                  {!member.photoDataUrl && member.photoIndex === undefined && (
+                    <Button variant="secondary" onClick={() => setPhotoOpen(true)}>
+                      <Camera size={18} />
+                      Сфотографировать
+                    </Button>
+                  )}
+                </div>
+              )}
+              {member.benefit && (
+                <p className="ws-muted">
+                  {member.benefit.category} · {benefitStatus(member.benefit, TODAY)}
+                </p>
+              )}
+              {debt > 0 && (
+                <Notice tone="warning">Задолженность перед клубом — {money(debt)}</Notice>
+              )}
               {balanceBlock}
               {!canOperate && canSell && (
                 <div className="client-primary-actions">
@@ -464,9 +511,34 @@ export function ClientProfile({
                         <h3 id="client-contacts-title">Контакты</h3>
                         <dl>
                           <Fact label="Электронная почта">{member.email || 'Не указана'}</Fact>
-                          <Fact label="Адрес">Не указан</Fact>
+                          {company && <Fact label="Корпоративный счёт">{company.account}</Fact>}
+                          {company && member.organization && (
+                            <Fact label="Место работы">{member.organization}</Fact>
+                          )}
+                          {member.benefit && (
+                            <>
+                              <Fact label="Льгота">
+                                {member.benefit.category} · {benefitStatus(member.benefit, TODAY)}
+                              </Fact>
+                              {canOperate && (
+                                <Fact label="Документ">
+                                  {member.benefit.document || 'Не указан'}
+                                </Fact>
+                              )}
+                              <Fact label="Срок льготы">
+                                {member.benefit.expires?.split('-').reverse().join('.') ||
+                                  'Бессрочно'}
+                              </Fact>
+                              {member.benefit.verifiedBy && (
+                                <Fact label="Проверил">
+                                  {member.benefit.verifiedBy} ·{' '}
+                                  {member.benefit.verifiedOn?.split('-').reverse().join('.')}
+                                </Fact>
+                              )}
+                            </>
+                          )}
                           <Fact label="Социальные сети">Не указаны</Fact>
-                          <Fact label="Организация">{profile.organization}</Fact>
+                          <Fact label="Организация">{company?.name || profile.organization}</Fact>
                         </dl>
                       </section>
                       <section className="client-info-card" aria-labelledby="client-history-title">
@@ -485,9 +557,12 @@ export function ClientProfile({
                         <h3 id="client-training-title">Тренировки и документы</h3>
                         <dl>
                           <Fact label="Цель тренировок">{profile.goal}</Fact>
-                          <Fact label="Документ на льготу">Не добавлен</Fact>
                           <Fact label="Загруженные документы">Нет документов</Fact>
-                          <Fact label="Скидка ко дню рождения">Не задана</Fact>
+                          <Fact label="Скидка ко дню рождения">
+                            {Number(birthday.percent) > 0
+                              ? birthday.percent + '% · по условиям тарифа'
+                              : 'Не задана'}
+                          </Fact>
                         </dl>
                       </section>
                       <section className="client-info-card" aria-labelledby="client-consents-title">
@@ -524,8 +599,9 @@ export function ClientProfile({
                             <tr>
                               <th>ID</th>
                               <th>Дата посещения</th>
-                              <th>Место посещения</th>
+                              <th>Вид посещения и тренер</th>
                               <th>Клуб</th>
+                              {canOperate && onCancelVisit && <th>Отмена</th>}
                             </tr>
                           </thead>
                           <tbody>
@@ -533,8 +609,29 @@ export function ClientProfile({
                               <tr key={visit.id}>
                                 <td>{String(i + 1).padStart(2, '0')}</td>
                                 <td>{dateTime(visit.enteredAt)}</td>
-                                <td>{visitKinds[visit.kind]}</td>
+                                <td>
+                                  {visitKinds[visit.kind]}
+                                  {visit.kind === 'personal' &&
+                                    ' · ' + (visit.trainer || 'Тренер не указан')}
+                                </td>
                                 <td>{demoClubs.find((c) => c.id === visit.clubId)?.name}</td>
+                                {canOperate && onCancelVisit && (
+                                  <td>
+                                    {visitPass(visit) ? (
+                                      <IconButton
+                                        tone="danger"
+                                        label={'Отменить посещение ' + dateTime(visit.enteredAt)}
+                                        onClick={() =>
+                                          setReversing({ visit, passId: visitPass(visit)!.id })
+                                        }
+                                      >
+                                        <X size={18} />
+                                      </IconButton>
+                                    ) : (
+                                      '—'
+                                    )}
+                                  </td>
+                                )}
                               </tr>
                             ))}
                           </tbody>
@@ -615,6 +712,22 @@ export function ClientProfile({
                           { key: 'room', label: 'Зал' },
                           { key: 'trainer', label: 'Тренер' },
                           { key: 'bookingState', label: 'Запись' },
+                          ...(canOperate
+                            ? [
+                                {
+                                  key: 'cancel',
+                                  label: 'Действия',
+                                  render: (row: { id: string }) => (
+                                    <CancelBookingButton
+                                      member={member}
+                                      user={user}
+                                      eventId={row.id}
+                                      onCancelled={() => setBookingFeedback('')}
+                                    />
+                                  ),
+                                },
+                              ]
+                            : []),
                         ]}
                       />
                     </div>
@@ -713,62 +826,65 @@ export function ClientProfile({
           }}
         />
       )}
-      {form === 'edit' && (
+      {reversing && onCancelVisit && (
+        <CancelVisitDialog
+          visit={reversing.visit}
+          onClose={() => setReversing(null)}
+          onConfirm={(reason) => onCancelVisit(reversing.passId, reversing.visit, reason)}
+        />
+      )}
+      {accountPanel && canOperate && (
+        <ClientAccountDialog
+          member={member}
+          members={members}
+          staff={user.name}
+          clubName={clubName}
+          initial={accountPanel}
+          onClose={() => setAccountPanel(null)}
+        />
+      )}
+      {form === 'issue' && canOperate && !profile.card && (
         <RecordForm
-          title="Сведения о клиенте"
-          fields={[
-            { key: 'fullName', label: 'Фамилия, имя, отчество', required: true },
-            { key: 'cardNumber', label: 'Номер карты', required: true },
-            { key: 'phone', label: 'Телефон', type: 'tel', required: true },
-            { key: 'birthDate', label: 'Дата рождения', type: 'date' },
-            { key: 'gender', label: 'Пол', options: ['Не указан', 'Женский', 'Мужской'] },
-            { key: 'organization', label: 'Организация' },
-            { key: 'email', label: 'Электронная почта', type: 'email' },
-            { key: 'tags', label: 'Теги через запятую' },
-          ]}
-          initial={{
-            id: String(member.id),
-            fullName: member.fullName || member.name,
-            cardNumber: profile.card,
-            phone: member.phone,
-            birthDate:
-              member.birthDate ??
-              (profile.birthDate === 'Не указана'
-                ? ''
-                : profile.birthDate.split('.').reverse().join('-')),
-            gender: profile.gender,
-            organization: profile.organization === 'Не привязан' ? '' : profile.organization,
-            email: member.email,
-            tags: member.tags || '',
-          }}
+          title="Выдать карту"
+          fields={[{ key: 'cardNumber', label: 'Номер пластиковой карты', required: true }]}
           onClose={closeForm}
           onSave={(record) => {
-            if (!record.fullName.trim()) return 'Укажите фамилию, имя и отчество.';
-            const cardError = cardNumberError(record.cardNumber, member, members, memberCards);
-            if (cardError) return cardError;
-            if (
-              !/^\+?[\d\s()−-]+$/.test(record.phone) ||
-              !/^\d{10,15}$/.test(record.phone.replace(/\D/g, ''))
-            )
-              return 'Укажите телефон: от 10 до 15 цифр.';
-            onUpdate({
-              ...member,
-              name: record.fullName.trim(),
-              fullName: record.fullName.trim(),
-              cardNumber: record.cardNumber.trim(),
-              phone: record.phone.trim(),
-              birthDate: record.birthDate,
-              gender: record.gender,
-              organization: record.organization.trim(),
-              email: record.email.trim(),
-              tags: record.tags,
+            const problem = cardNumberError(record.cardNumber, member, members, memberCards);
+            if (problem) return problem;
+            onUpdate({ ...member, cardNumber: record.cardNumber.trim() });
+            put('logs', {
+              id: demoId('log'),
+              name: 'Первая выдача карты',
+              memberId: String(member.id),
+              date: demoStamp(nextDemoNow()),
+              user: user.name,
+              status: 'Выполнено',
+              description: 'Пластиковая карта выдана клиенту.',
             });
+            closeForm();
+          }}
+        >
+          <Notice>
+            {clientName(member)} · {company?.name || 'Первый визит'}
+          </Notice>
+        </RecordForm>
+      )}
+      {form === 'edit' && canOperate && (
+        <NewMemberDialog
+          editing={member}
+          members={members}
+          companies={data.companies}
+          staff={user.name}
+          hidePhones={phoneHidden}
+          onClose={closeForm}
+          onUpdate={(updated) => {
+            onUpdate(updated);
             put('logs', {
               id: demoId('log'),
               name: 'Изменение карточки клиента',
               memberId: String(member.id),
               date: demoStamp(nextDemoNow()),
-              user: 'Александра Крылова',
+              user: user.name,
               service: 'Клиенты',
               type: 'Аудит',
               request: 'DEMO',
