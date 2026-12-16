@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Check, UserMinus } from 'lucide-react';
+import { CallDialog } from './CallDialog';
+import { Check, Phone, X } from 'lucide-react';
 import { Avatar, Button, ConfirmDialog, IconButton, Modal } from './ui';
 import { ClientSearch } from './ClientSearch';
 import { useWorkspace } from './WorkspaceProvider';
@@ -31,6 +32,7 @@ export function ScheduleAttendees({
   onSell: (member: Member, event: DemoRecord) => void;
 }) {
   const { data, put, registerTrainingVisit } = useWorkspace();
+  const [calling, setCalling] = useState<Member | null>(null);
   const [removing, setRemoving] = useState<Member | null>(null);
   const [removingReserve, setRemovingReserve] = useState(false);
   const [feedback, setFeedback] = useState('');
@@ -109,11 +111,19 @@ export function ScheduleAttendees({
   const present = rosterIds(event.present);
   const reserve = rosterIds(event.reserve);
   const full = ids.length >= Number(event.capacity);
-  const mutable = editable && event.status !== 'Отменено';
+  const mutable = editable && !['Отменено', 'Завершено'].includes(event.status);
   const change = (member: Member, action: 'book' | 'remove' | 'reserve' | 'unreserve') => {
     if (!editable) return;
     const current = data.events.find((row) => row.id === event.id);
     if (!current) return setFeedback('Занятие больше недоступно.');
+    if (
+      action === 'remove' &&
+      (rosterIds(current.present).includes(String(member.id)) ||
+        data['visit-bookings']?.some(
+          (row) => row.memberId === String(member.id) && row.eventId === current.id,
+        ))
+    )
+      return setFeedback('Сначала отмените посещение в карточке клиента.');
     const trainer =
       current.kind === 'personal'
         ? personalTrainers(data).find(
@@ -200,6 +210,14 @@ export function ScheduleAttendees({
           {full && <p>Все места заняты. Можно записать клиента в резерв.</p>}
         </div>
       )}
+      {calling && (
+        <CallDialog
+          name={clientName(calling)}
+          phone={calling.phone}
+          hidden
+          onClose={() => setCalling(null)}
+        />
+      )}
       {feedback && <p role="status">{feedback}</p>}
       <div className="schedule-roster-list">
         {!ids.length && <p>Пока никто не записан.</p>}
@@ -218,9 +236,19 @@ export function ScheduleAttendees({
                   {clientName(member)}
                 </button>
                 <small>
-                  Карта {member.cardNumber ?? memberCards[member.id] ?? String(member.id + 99000)}
+                  Карта{' '}
+                  {(member.cardNumber ?? memberCards[member.id] ?? String(member.id + 99000)) ||
+                    'не выдана'}
                 </small>
               </div>
+              {editable && member.phone !== 'Не указан' && (
+                <IconButton
+                  label={'Позвонить клиенту ' + clientName(member)}
+                  onClick={() => setCalling(member)}
+                >
+                  <Phone size={17} />
+                </IconButton>
+              )}
               {mutable ? (
                 <>
                   <Button
@@ -234,18 +262,23 @@ export function ScheduleAttendees({
                   </Button>
                   <IconButton
                     tone="danger"
+                    disabled={present.includes(id)}
                     label={`Снять запись: ${clientName(member)}`}
-                    title="Снять запись"
+                    title={
+                      present.includes(id)
+                        ? 'Сначала отмените посещение в карточке клиента'
+                        : 'Снять запись'
+                    }
                     onClick={() => {
                       setRemovingReserve(false);
                       setRemoving(member);
                     }}
                   >
-                    <UserMinus size={17} />
+                    <X size={18} />
                   </IconButton>
                 </>
               ) : (
-                <span>{present.includes(id) ? 'Присутствовал' : 'Записан'}</span>
+                <span>{present.includes(id) ? 'Пришёл в клуб' : 'Приход не отмечен'}</span>
               )}
             </div>
           );
@@ -294,7 +327,7 @@ export function ScheduleAttendees({
                         setRemoving(member);
                       }}
                     >
-                      <UserMinus size={17} />
+                      <X size={18} />
                     </IconButton>
                   </>
                 )}
@@ -390,7 +423,7 @@ export function ScheduleAttendees({
           description={
             removingReserve
               ? 'Клиент будет удалён из резерва этого занятия. Абонемент сохраняется.'
-              : 'Клиент будет удалён из списка этого занятия. Уже списанное посещение не возвращается.'
+              : 'Уберём только эту запись. Абонемент и баланс сохранятся.'
           }
           confirmLabel={removingReserve ? 'Убрать из резерва' : 'Снять запись'}
           cancelLabel="Оставить запись"

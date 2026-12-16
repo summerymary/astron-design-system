@@ -9,7 +9,33 @@ export function WorkspaceProvider({ children }: { children: ReactNode }) {
   const [data, setData] = useState(createWorkspaceData);
   const current = useRef(data);
   const update = (change: (previous: typeof data) => typeof data) => {
-    current.current = change(current.current);
+    const previous = current.current;
+    const updated = change(previous);
+    const alerts: DemoRecord[] = [];
+    if (previous.events !== updated.events) {
+      const byId = new Map(previous.events.map((e) => [e.id, e]));
+      for (const event of updated.events) {
+        const old = byId.get(event.id);
+        if (old === event || event.kind !== 'personal' || !event.trainerId) continue;
+        const cancelled = event.status === 'Отменено' && old?.status !== 'Отменено';
+        if (!cancelled && old?.memberId === event.memberId) continue;
+        const removed = cancelled || !event.memberId;
+        if (!event.memberId && !old?.memberId) continue;
+        alerts.push({
+          id: demoId('trainer-notice'),
+          trainerId: event.trainerId,
+          memberId: event.memberId || old!.memberId,
+          eventId: event.id,
+          name: removed ? 'Отмена персональной тренировки' : 'Новая персональная запись',
+          day: event.day,
+          time: event.time,
+          club: event.club,
+        });
+      }
+    }
+    current.current = alerts.length
+      ? { ...updated, 'trainer-notices': [...alerts, ...(updated['trainer-notices'] || [])] }
+      : updated;
     setData(current.current);
   };
   const [barOpen, setBarOpen] = useState(false);

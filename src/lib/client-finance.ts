@@ -1,5 +1,9 @@
 import type { DemoRecord } from '../data/workspace';
 import type { Member } from '../types';
+import { memberDemographics } from '../data/admin';
+
+export const openingBalance = (id: number) =>
+  memberDemographics[id] ? (id === 1001 ? 2400 : 1200) : 0;
 
 export function financeCents(value: string | number): number {
   if (String(value).trim() === '') throw new Error('Укажите сумму.');

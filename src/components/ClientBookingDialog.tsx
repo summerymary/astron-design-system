@@ -1,3 +1,4 @@
+import { addDays, dayText, eventTime } from '../lib/schedule';
 import { Field } from './Field';
 import '../styles/client-booking.css';
 import { useMemo, useRef, useState } from 'react';
@@ -272,6 +273,31 @@ export function ClientBookingDialog({
                 Ближайшие свободные слоты на 7 дней. Нажмите на время, чтобы записать клиента.
                 Посещение с абонемента не списывается.
               </p>
+              <details className="ws-stack">
+                <summary>Рабочее время и занятость тренера</summary>
+                {Array.from({ length: 7 }, (_, i) => addDays(at.slice(0, 10), i)).map((day) => {
+                  const hours = data['trainer-availability'].filter(
+                    (w) => w.trainerId === trainer.id && w.day === day && w.club === club,
+                  );
+                  const occupied = [...data.events, ...(data['trainer-duty'] || [])]
+                    .filter(
+                      (e) =>
+                        (e.trainerId === trainer.id || e.trainer === trainer.name) &&
+                        e.status !== 'Отменено' &&
+                        e.day === day,
+                    )
+                    .sort((a, b) => a.time.localeCompare(b.time));
+                  return (
+                    <div key={day}>
+                      <strong>{dayText(day, true)}</strong> ·{' '}
+                      {hours.map((h) => h.time + '–' + h.end).join(', ') || 'график не задан'}
+                      {!!occupied.length && (
+                        <p className="ws-muted">Занято · {occupied.map(eventTime).join(', ')}</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </details>
               {!assigned.length && (
                 <Notice>При записи клиент будет закреплён за {trainer.name}.</Notice>
               )}

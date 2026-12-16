@@ -17,7 +17,7 @@ export function ClientSearch({
   members: Member[];
   onMember: (member: Member) => void;
   mode?: 'profile' | 'selection' | 'registration';
-  purpose?: 'посещения' | 'покупки' | 'занятия';
+  purpose?: 'посещения' | 'покупки' | 'занятия' | 'семейного доступа';
   hidePhones?: boolean;
   resultAction?: (member: Member) => { label: string; disabled?: boolean };
 }) {
@@ -70,7 +70,9 @@ export function ClientSearch({
           return;
         }
         const exactCard = matches.find(
-          (member) => clientCard(member, memberCards) === query.replace(/\D/g, ''),
+          (member) =>
+            !!clientCard(member, memberCards) &&
+            clientCard(member, memberCards) === query.replace(/\D/g, ''),
         );
         if (selected || exactCard || matches.length === 1)
           choose(selected ?? exactCard ?? matches[0]);
@@ -184,7 +186,7 @@ export function ClientSearch({
                     <small>
                       {hidePhones ? hiddenPhone(member.phone) : member.phone}
                       <i />
-                      Карта {clientCard(member, memberCards)}
+                      Карта {clientCard(member, memberCards) || 'не выдана'}
                     </small>
                   </span>
                   {action ? (

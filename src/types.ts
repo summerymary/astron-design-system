@@ -12,6 +12,8 @@ export type RegisterVisit = (
 ) => void;
 export interface Visit {
   id: string;
+  eventId?: string;
+  trainer?: string;
   memberId: number;
   passId?: string;
   card: string;
@@ -83,6 +85,17 @@ export interface Member {
   cardNumber?: string;
   name: string;
   fullName?: string;
+  surname?: string;
+  givenName?: string;
+  patronymic?: string;
+  companyId?: string;
+  benefit?: {
+    category: string;
+    document: string;
+    expires: string;
+    verifiedBy?: string;
+    verifiedOn?: string;
+  };
   photoIndex?: number;
   photoDataUrl?: string;
   birthDate?: string;

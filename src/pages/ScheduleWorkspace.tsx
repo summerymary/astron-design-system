@@ -1,3 +1,4 @@
+import { ScheduleChanges } from './ScheduleChanges';
 import { Field } from '../components/Field';
 import { RowActions } from '../components/RecordActions';
 import { StatisticsWorkspace } from './StatisticsWorkspace';
@@ -8,8 +9,10 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import type { CSSProperties, PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  ArrowLeft,
   ArrowRight,
   BookOpen,
+  CalendarDays,
   ChevronLeft,
   ChevronRight,
   Copy,
@@ -28,6 +31,7 @@ import { clientName } from '../lib/client-display';
 import { DataTable, Empty, Notice, SearchBox, Status, Tabs } from '../components/WorkspaceUI';
 import type { Navigate } from '../components/WorkspaceUI';
 import { demoId, useWorkspace } from '../components/WorkspaceProvider';
+import { demoStamp, registrationNow } from '../lib/demo-clock';
 import { TODAY } from '../data/workspace';
 import type { DemoRecord } from '../data/workspace';
 import type { DemoUser, Member, RegisterVisit } from '../types';
@@ -90,7 +94,7 @@ export function ScheduleWorkspace(props: Parameters<typeof ScheduleCalendar>[0])
     return (
       <div className="ws-stack">
         <Button variant="secondary" onClick={() => props.onRecord!(null)}>
-          Вернуться в календарь
+          <ArrowLeft size={16} /> Вернуться в календарь
         </Button>
         <StatisticsWorkspace
           members={props.members}
@@ -142,6 +146,8 @@ function ScheduleCalendar({
     clubName.split(' \u00b7 ').at(-1) ||
       '\u0426\u0435\u043d\u0442\u0440\u0430\u043b\u044c\u043d\u044b\u0439',
   );
+  const mayCancel = (event: DemoRecord) =>
+    canCancelEvent(event, user, demoStamp(registrationNow()), club);
   const canEdit = (event: DemoRecord) => canManageEvent(event, user);
   const canDelete = (event: DemoRecord) => canDeleteEvent(event, user);
   const canCopy = canCopySchedule(user);
@@ -156,9 +162,8 @@ function ScheduleCalendar({
   const [room, setRoom] = useState(saved?.room || 'Все залы');
   const [trainer, setTrainer] = useState(isTrainer ? user.name : saved?.trainer || 'Все тренеры');
   const [scale, setScale] = useState(saved?.scale || 'Весь день');
-  const [step, setStep] = useState(
-    saved?.step || data.preferences?.find((r) => r.id === 'schedule')?.step || '5',
-  );
+  const defaultStep = data.preferences?.find((r) => r.id === 'schedule')?.step || '5';
+  const [step, setStep] = useState(saved?.step || defaultStep);
   const [fullscreen, setFullscreen] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [openedId, setOpenedId] = useState('');
@@ -168,6 +173,8 @@ function ScheduleCalendar({
   const [pending, setPending] = useState<PendingMove | null>(null);
   const [deleting, setDeleting] = useState<DemoRecord | null>(null);
   const [undo, setUndo] = useState<PendingMove | null>(null);
+  const [draftOpen, setDrafting] = useState(false);
+  const drafting = isManagementRole(user.role) && (draftOpen || recordId === 'schedule-draft');
   const [copying, setCopying] = useState(false);
   const [cancelling, setCancelling] = useState<DemoRecord | null>(null);
   const [message, setMessage] = useState('');
@@ -199,6 +206,7 @@ function ScheduleCalendar({
     copying ||
     context ||
     cancelling ||
+    drafting ||
     filtersOpen,
   );
   const activeRooms = data.rooms.filter((r) => r.club === club && r.status !== 'В архиве');
@@ -285,7 +293,7 @@ function ScheduleCalendar({
     onRecord?.(null);
   }, [onRecord]);
   useEffect(() => {
-    if (!recordId) return;
+    if (!recordId || recordId === 'schedule-draft') return;
     const event = data.events.find((item) => item.id === recordId);
     if (!event || (isTrainer && event.trainer !== user.name)) return;
     setClub(event.club);
@@ -627,7 +635,10 @@ function ScheduleCalendar({
   };
 
   const changedFilters =
-    Number(room !== 'Все залы') + Number(trainer !== 'Все тренеры') + Number(scale !== 'Весь день');
+    Number(room !== 'Все залы') +
+    Number(!isTrainer && trainer !== 'Все тренеры') +
+    Number(scale !== 'Весь день') +
+    Number(canCreate && !isTrainer && step !== defaultStep);
   const filterToggle = (
     <Button
       variant="secondary"
@@ -641,14 +652,18 @@ function ScheduleCalendar({
     >
       <Settings2 size={18} />
       <span className="calendar-filter-summary">
-        {isAdmin ? `${club} · ${room}` : `${room} · ${scale}`}
+        Фильтры
+        {isAdmin && (
+          <small>
+            {club} · {room}
+          </small>
+        )}
       </span>
-      {isAdmin && changedFilters > 0 && (
+      {changedFilters > 0 && (
         <span className="calendar-filter-count" title={`Изменено фильтров: ${changedFilters}`}>
           <CountBadge>{changedFilters}</CountBadge>
         </span>
       )}
-      {!isAdmin && <b>{events.length}</b>}
       <ChevronRight size={16} className={filtersOpen ? 'is-open' : ''} />
     </Button>
   );
@@ -726,7 +741,7 @@ function ScheduleCalendar({
                   Перенести / изменить
                 </button>
               )}
-              {context.event && canCancelEvent(context.event, user) && (
+              {context.event && mayCancel(context.event) && (
                 <button
                   role="menuitem"
                   className="calendar-delete-action"
@@ -773,73 +788,84 @@ function ScheduleCalendar({
       )}
       {filtersOpen && (
         <Modal title="Фильтры расписания" onClose={() => setFiltersOpen(false)}>
-          <div className="schedule-filter-form">
-            <Field className="form-field" label={<> Клуб расписания </>}>
-              <Select
-                value={club}
-                disabled={isTrainer}
-                onChange={(e) => {
-                  setClub(e.target.value);
-                  setRoom('Все залы');
-                  setTrainer(isTrainer ? user.name : 'Все тренеры');
-                }}
-              >
-                {demoClubs
-                  .filter((item) => isAdmin || user.clubIds.includes(item.id))
-                  .map((item) => (
-                    <option key={item.id}>{item.shortName}</option>
+          <div className="modal-scroll-body">
+            <div className="schedule-filter-form">
+              <Field className="form-field" label={<> Клуб расписания </>}>
+                <Select
+                  value={club}
+                  disabled={isTrainer}
+                  onChange={(e) => {
+                    setClub(e.target.value);
+                    setRoom('Все залы');
+                    setTrainer(isTrainer ? user.name : 'Все тренеры');
+                  }}
+                >
+                  {demoClubs
+                    .filter((item) => isAdmin || user.clubIds.includes(item.id))
+                    .map((item) => (
+                      <option key={item.id}>{item.shortName}</option>
+                    ))}
+                </Select>
+              </Field>
+              <Field className="form-field" label={<> Зал </>}>
+                <Select value={room} onChange={(e) => setRoom(e.target.value)}>
+                  <option>Все залы</option>
+                  {activeRooms.map((r) => (
+                    <option key={r.id}>{r.name}</option>
                   ))}
-              </Select>
-            </Field>
-            <Field className="form-field" label={<> Зал </>}>
-              <Select value={room} onChange={(e) => setRoom(e.target.value)}>
-                <option>Все залы</option>
-                {activeRooms.map((r) => (
-                  <option key={r.id}>{r.name}</option>
-                ))}
-              </Select>
-            </Field>
-            <Field className="form-field" label={<> Тренер </>}>
-              <Select
-                value={trainer}
-                disabled={isTrainer}
-                onChange={(e) => setTrainer(e.target.value)}
-              >
-                <option>Все тренеры</option>
-                {trainers.map((t) => (
-                  <option key={t}>{t}</option>
-                ))}
-              </Select>
-            </Field>
-            {view !== 'Список' && (
-              <Field className="form-field" label={<> Размер занятий </>}>
-                <Select value={scale} onChange={(e) => setScale(e.target.value)}>
-                  <option>Весь день</option>
-                  <option>Комфортно</option>
-                  <option>Крупнее</option>
                 </Select>
               </Field>
-            )}
+              <Field className="form-field" label={<> Тренер </>}>
+                <Select
+                  value={trainer}
+                  disabled={isTrainer}
+                  onChange={(e) => setTrainer(e.target.value)}
+                >
+                  <option>Все тренеры</option>
+                  {trainers.map((t) => (
+                    <option key={t}>{t}</option>
+                  ))}
+                </Select>
+              </Field>
+              {view !== 'Список' && (
+                <Field className="form-field" label={<> Размер занятий </>}>
+                  <Select value={scale} onChange={(e) => setScale(e.target.value)}>
+                    <option>Весь день</option>
+                    <option>Комфортно</option>
+                    <option>Крупнее</option>
+                  </Select>
+                </Field>
+              )}
+              {canCreate && !isTrainer && (
+                <Field className="form-field" label={<> Шаг переноса </>}>
+                  <Select value={step} onChange={(e) => setStep(e.target.value)}>
+                    <option value="5">5 минут</option>
+                    <option value="15">15 минут</option>
+                    <option value="30">30 минут</option>
+                  </Select>
+                </Field>
+              )}
+            </div>
             {canCreate && !isTrainer && (
-              <Field className="form-field" label={<> Шаг переноса </>}>
-                <Select value={step} onChange={(e) => setStep(e.target.value)}>
-                  <option value="5">5 минут</option>
-                  <option value="15">15 минут</option>
-                  <option value="30">30 минут</option>
-                </Select>
-              </Field>
+              <div className="ws-actions">
+                <Button
+                  variant="ghost"
+                  onClick={() => {
+                    setFiltersOpen(false);
+                    setDrafting(true);
+                  }}
+                >
+                  Черновик расписания
+                </Button>
+                <Button variant="ghost" onClick={() => navigate('schedule-calendar')}>
+                  Настройки календаря
+                </Button>
+                <Button variant="ghost" onClick={() => navigate('training-groups')}>
+                  Группы тренировок
+                </Button>
+              </div>
             )}
           </div>
-          {canCreate && !isTrainer && (
-            <div className="ws-actions">
-              <Button variant="ghost" onClick={() => navigate('schedule-calendar')}>
-                Настройки календаря
-              </Button>
-              <Button variant="ghost" onClick={() => navigate('training-groups')}>
-                Группы тренировок
-              </Button>
-            </div>
-          )}
           <div className="modal-actions">
             <Button
               variant="secondary"
@@ -847,11 +873,14 @@ function ScheduleCalendar({
                 setRoom('Все залы');
                 setTrainer(isTrainer ? user.name : 'Все тренеры');
                 setScale('Весь день');
+                setStep(defaultStep);
               }}
             >
               Сбросить фильтры
             </Button>
-            <Button onClick={() => setFiltersOpen(false)}>Показать {events.length} занятий</Button>
+            <Button onClick={() => setFiltersOpen(false)}>
+              Показать {quantityLabel(events.length, 'training')}
+            </Button>
           </div>
         </Modal>
       )}
@@ -915,12 +944,19 @@ function ScheduleCalendar({
                 variant="segmented"
               />
             )}
-            {isAdmin && filterToggle}
+            {filterToggle}
+            {user.role === 'fitness-director' && (
+              <Button className="calendar-edit-schedule" onClick={() => setDrafting(true)}>
+                <CalendarDays size={18} />
+                Редактировать расписание
+              </Button>
+            )}
             <div className="calendar-create">
               {isManagementRole(user.role) && onRecord && !fullscreen && (
                 <RowActions
                   label="Планирование тренеров"
                   actions={[
+                    { label: 'Черновик расписания', onClick: () => setDrafting(true) },
                     {
                       label: 'Занятость тренеров',
                       onClick: () => onRecord('planning:gtrener_busy'),
@@ -947,7 +983,20 @@ function ScheduleCalendar({
                     <BookOpen size={15} />
                     {isTrainer ? 'Мои клиенты' : 'База тренировок'}
                   </Button>
-                  <Button onClick={() => openLibrary()}>
+                  <Button
+                    onClick={() =>
+                      isTrainer
+                        ? openLibrary()
+                        : setEditing(
+                            templateEvent(
+                              { id: '', name: '', duration: '50' },
+                              seed(),
+                              data.rooms,
+                              trainers[0] || '',
+                            ),
+                          )
+                    }
+                  >
                     <Plus size={15} />
                     {isTrainer ? 'Персональная тренировка' : 'Занятие'}
                   </Button>
@@ -991,7 +1040,6 @@ function ScheduleCalendar({
               ))}
             </div>
           )}
-          {!isAdmin && filterToggle}
           {isAdmin && (
             <span className="sr-only" id="calendar-hours-note">
               Изменено фильтров: {changedFilters}. {trainer}. {scale}. Пустые часы скрыты.
@@ -1415,6 +1463,12 @@ function ScheduleCalendar({
             >
               <div className="ws-stack">
                 <SearchBox value={query} onChange={setQuery} placeholder="Название или группа" />
+                <Button
+                  variant="secondary"
+                  onClick={() => applyTemplate({ id: '', name: '', trainer: '', duration: '50' })}
+                >
+                  Продолжить без шаблона
+                </Button>
                 <div className="calendar-template-list">
                   {data['training-templates']
                     .filter(
@@ -1484,6 +1538,12 @@ function ScheduleCalendar({
             <EventForm
               key={editing.id}
               initial={editing}
+              onDirectory={() => {
+                setEditing(null);
+                setFullscreen(false);
+                navigate('training-templates');
+              }}
+              existing={data.events.some((event) => event.id === editing.id)}
               templates={data['training-templates']}
               rooms={data.rooms}
               trainers={trainers}
@@ -1540,7 +1600,7 @@ function ScheduleCalendar({
           {opened && (
             <Modal
               title={opened.name}
-              subtitle={`${dayText(opened.day)} · ${eventTime(opened)} · ${opened.room} · ${opened.club}`}
+              subtitle={`${dayText(opened.day, true)} · ${eventTime(opened)} · ${opened.room} · ${opened.club}`}
               onClose={closeDetails}
             >
               <div className="training-details">
@@ -1623,7 +1683,7 @@ function ScheduleCalendar({
                       )}
                     </>
                   )}
-                  {canCancelEvent(opened, user) && (
+                  {mayCancel(opened) && (
                     <Button
                       variant="secondary"
                       className="calendar-delete-action"
@@ -1660,7 +1720,7 @@ function ScheduleCalendar({
               </div>
             </Modal>
           )}
-          {cancelling && canCancelEvent(cancelling, user) && (
+          {cancelling && mayCancel(cancelling) && (
             <ConfirmDialog
               title="Отменить занятие?"
               subject={`${cancelling.name} · ${dayText(cancelling.day)} · ${eventTime(cancelling)} · ${cancelling.club}`}
@@ -1670,11 +1730,27 @@ function ScheduleCalendar({
               onClose={() => setCancelling(null)}
               onConfirm={() => {
                 const current = data.events.find((row) => row.id === cancelling.id);
-                if (current && canCancelEvent(current, user)) {
+                if (current && mayCancel(current)) {
                   put('events', { ...current, status: 'Отменено' });
                   setMessage('Занятие отменено.');
                 }
                 setCancelling(null);
+              }}
+            />
+          )}
+          {drafting && (
+            <ScheduleChanges
+              club={club}
+              user={user}
+              trainers={trainers}
+              day={day}
+              onClose={() => {
+                setDrafting(false);
+                if (recordId === 'schedule-draft') onRecord?.(null);
+              }}
+              onSaved={(text) => {
+                setUndo(null);
+                setMessage(text);
               }}
             />
           )}
@@ -1696,6 +1772,8 @@ function ScheduleCalendar({
 }
 
 function EventForm({
+  onDirectory,
+  existing,
   initial,
   templates,
   rooms,
@@ -1703,6 +1781,8 @@ function EventForm({
   onClose,
   onSave,
 }: {
+  onDirectory: () => void;
+  existing: boolean;
   initial: DemoRecord;
   templates: DemoRecord[];
   rooms: DemoRecord[];
@@ -1787,7 +1867,7 @@ function EventForm({
   return (
     <Modal
       title="Занятие в расписании"
-      subtitle="Настройки взяты из базы. Их можно изменить только для этого занятия."
+      subtitle={dayText(draft.day, true) + ' · ' + draft.club}
       onClose={onClose}
     >
       <form
@@ -1802,12 +1882,25 @@ function EventForm({
           if (problem) setError(problem);
         }}
       >
-        <Field className="form-field" label={<> Шаблон тренировки </>}>
+        <div className="ws-actions">
+          <Button variant="ghost" onClick={onDirectory}>
+            <BookOpen size={16} />
+            Справочник тренировок
+          </Button>
+        </div>
+        <Field className="form-field" label="Тренировка из справочника">
           <Select
             value={draft.templateId || ''}
             onChange={(e) => {
               const template = templates.find((t) => t.id === e.target.value);
-              if (template) setDraft(templateEvent(template, draft, rooms, trainers[0] || ''));
+              setDraft(
+                templateEvent(
+                  template || { id: '', name: '', duration: '50' },
+                  draft,
+                  rooms,
+                  trainers[0] || '',
+                ),
+              );
             }}
           >
             <option value="">Своё занятие</option>
@@ -1820,33 +1913,12 @@ function EventForm({
               ))}
           </Select>
         </Field>
-        {field('name', 'Название')}
+        {!draft.templateId && field('name', 'Название')}
         <div className="calendar-form-grid">
-          {field('day', 'Дата', 'date')}
+          {existing && field('day', 'Дата', 'date')}
           {field('time', 'Начало', 'time')}
           {field('duration', 'Длительность, мин', 'number')}
           {field('trainer', 'Тренер', 'text', trainers)}
-          <Field className="form-field" label={<> Клуб * </>}>
-            <Select
-              name="club"
-              value={draft.club}
-              onChange={(e) => {
-                const room = rooms.find(
-                  (r) => r.club === e.target.value && r.status !== 'В архиве',
-                );
-                setDraft((d) => ({
-                  ...d,
-                  club: e.target.value,
-                  room: room?.name || '',
-                  capacity: room?.capacity || '1',
-                }));
-              }}
-            >
-              {demoClubs.map((item) => (
-                <option key={item.id}>{item.shortName}</option>
-              ))}
-            </Select>
-          </Field>
           <Field className="form-field" label={<> Зал * </>}>
             <Select
               name="room"
@@ -1873,26 +1945,7 @@ function EventForm({
             </Select>
           </Field>
           {field('capacity', 'Количество мест', 'number')}
-          {field(
-            'intensity',
-            'Интенсивность',
-            'text',
-            TRAINING_INTENSITIES.map((item) => item.value),
-          )}
         </div>
-        <details className="ws-disclosure">
-          <summary>Условия записи и описание</summary>
-          <div className="calendar-form-grid">
-            {field('format', 'Формат', 'text', ['Групповое', 'Персональное'])}
-            {field('payment', 'Оплата', 'text', ['Включено в абонемент', 'Дополнительная оплата'])}
-            {field('capacityMode', 'Вместимость', 'text', ['По залу', 'Своя вместимость'])}
-            {field('minimum', 'Минимум участников', 'number', undefined, false)}
-            {field('booking', 'Способ записи', 'text', ['Обычная запись', 'По приглашению'])}
-            {field('seats', 'Выбор места', 'text', ['Не требуется', 'По схеме зала'])}
-            {field('waitlist', 'Лист ожидания', 'text', ['Выключен', 'Включён'])}
-          </div>
-          {field('description', 'Описание', 'textarea', undefined, false)}
-        </details>
         {error && <Notice tone="warning">{error}</Notice>}
         <div className="modal-actions">
           <Button type="button" variant="secondary" onClick={onClose}>

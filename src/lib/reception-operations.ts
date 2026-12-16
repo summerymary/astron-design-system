@@ -1,7 +1,8 @@
 import type { DemoRecord } from '../data/workspace';
 import type { Member, UserRole } from '../types';
 import { clientCard } from './member-search';
-import { paymentPlan, saleTotal } from './checkout';
+import { debitAccounts } from './shared-accounts';
+import { bankSettlement, paymentPlan, saleTotal } from './checkout';
 import type { PaymentMethod, PaymentParts } from './checkout';
 
 type Data = Record<string, DemoRecord[]>;
@@ -9,6 +10,9 @@ export type ReceptionPayment = {
   method: PaymentMethod;
   parts: PaymentParts;
   receipt: boolean;
+  accountOwnerId?: string;
+  confirmedCompany?: string;
+  giftNumber?: string;
   giftId?: string;
   memberId?: string;
   client?: string;
@@ -33,6 +37,7 @@ export function paidOperation(
   row: DemoRecord,
   amount: number,
   payment: ReceptionPayment,
+  members: Member[] = [],
 ): Data {
   if ((data.ledger || []).some((item) => item.id === row.id))
     throw new Error('Оплата уже проведена.');
@@ -48,25 +53,41 @@ export function paidOperation(
   const memberId = row.memberId || payment.memberId || '';
   const client = row.memberId ? row.client : payment.client || row.client;
   if (parts.credit > 0 && (!/^\d+$/.test(memberId) || !client?.trim()))
-    throw new Error('Выберите клиента, на которого будет записана задолженность.');
+    throw new Error('Выберите клиента для банковского кредита.');
+  const settlement = bankSettlement(parts.credit);
+  const company = parts.corporate
+    ? data.companies.find((c) => c.id === payment.confirmedCompany)
+    : undefined;
+  const owner = parts.account
+    ? members.find((m) => String(m.id) === (payment.accountOwnerId || memberId))
+    : undefined;
   const sale = {
     ...row,
     total: String(amount),
-    amount: String(Math.round((amount - parts.credit) * 100) / 100),
+    amount: String(amount),
     memberId,
     client,
     cashAmount: String(parts.cash),
     cardAmount: String(parts.card),
     giftAmount: String(parts.gift),
-    creditAmount: String(parts.credit),
+    creditAmount: '0',
+    bankNet: String(settlement.net),
+    bankFee: String(settlement.fee),
+    accountAmount: String(parts.account || 0),
+    corporateAmount: String(parts.corporate || 0),
+    accountOwner: owner?.fullName || owner?.name || '',
+    companyAccount: company ? [company.name, company.account].join(' · ') : '',
+    giftNumber: parts.gift ? gift?.name || '' : '',
+    accountOwnerId: parts.account ? payment.accountOwnerId || memberId : '',
+    corporateId: parts.corporate ? payment.confirmedCompany || '' : '',
     method: payment.method,
-    status: parts.credit ? (parts.credit === amount ? 'В долг' : 'Частичная оплата') : 'Оплачено',
-    receiptRequested: String(payment.receipt),
-    receiptNumber: payment.receipt ? `DEMO-${row.id.slice(-8).toUpperCase()}` : '',
+    status: 'Оплачено',
+    receiptRequested: 'true',
+    receiptNumber: `DEMO-${row.id.slice(-8).toUpperCase()}`,
   };
-  let next = replaceRecord(data, 'ledger', sale);
-  if (payment.receipt)
-    next = replaceRecord(next, 'receipts', { ...sale, id: `receipt-${row.id}`, saleId: row.id });
+  let next = debitAccounts(data, sale, members);
+  next = replaceRecord(next, 'ledger', sale);
+  next = replaceRecord(next, 'receipts', { ...sale, id: `receipt-${row.id}`, saleId: row.id });
   if (parts.gift > 0 && gift)
     next = redeemGift(next, gift.id, parts.gift, {
       id: `payment-gift:${row.id}`,
@@ -74,16 +95,6 @@ export function paidOperation(
       name: 'Оплата покупки',
       saleId: row.id,
       comment: row.name,
-    });
-  if (parts.credit > 0)
-    next = replaceRecord(next, 'receivables', {
-      id: `debt-${row.id}`,
-      memberId,
-      name: client,
-      saleId: row.id,
-      amount: String(parts.credit),
-      date: row.date,
-      status: 'Не погашено',
     });
   return next;
 }

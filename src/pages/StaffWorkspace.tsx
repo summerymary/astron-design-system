@@ -19,16 +19,10 @@ import {
 import type { Navigate } from '../components/WorkspaceUI';
 import { demoId, useWorkspace } from '../components/WorkspaceProvider';
 import { money, resources, TODAY } from '../data/workspace';
-import { demoUsers } from '../data/roles';
+import { demoUsers, demoClubs } from '../data/roles';
 import type { DemoRecord } from '../data/workspace';
-import type { DemoUser, Member } from '../types';
-import {
-  TRAINING_INTENSITIES,
-  dayText,
-  eventTime,
-  nextFreeTime,
-  validateEvent,
-} from '../lib/schedule';
+import type { DemoUser, Member, Visit } from '../types';
+import { dayText, eventTime, nextFreeTime, validateEvent } from '../lib/schedule';
 import { noteError, personalClients, personalScopeError } from '../lib/staff-rules';
 import { BarWorkspace } from './WorkspaceOperations';
 import '../styles/staff.css';
@@ -194,17 +188,6 @@ export function PersonalTrainingForm({
             </Select>
           </Field>
         </div>
-        <Field className="form-field" label={<> Интенсивность </>}>
-          <Select
-            name="intensity"
-            value={draft.intensity || 'Средняя'}
-            onChange={(e) => set('intensity', e.target.value)}
-          >
-            {TRAINING_INTENSITIES.map((item) => (
-              <option key={item.value}>{item.value}</option>
-            ))}
-          </Select>
-        </Field>
         <p className="staff-form-context">
           Клуб: {draft.club} · Тренер: {initial.trainer || user.name}
         </p>
@@ -235,9 +218,11 @@ export function PersonalTrainingForm({
 export function TrainerHome({
   user,
   members,
+  visits,
   clubName,
   navigate,
 }: {
+  visits: Visit[];
   user: DemoUser;
   members: Member[];
   clubName: string;
@@ -247,12 +232,32 @@ export function TrainerHome({
   const [form, setForm] = useState<DemoRecord | null>(null);
   const [message, setMessage] = useState('');
   const close = useCallback(() => setForm(null), []);
+  const arrived = (event: DemoRecord) =>
+    event.present?.split(',').includes(event.memberId) ||
+    visits.some(
+      (v) =>
+        String(v.memberId) === event.memberId &&
+        v.kind !== 'online' &&
+        v.enteredAt.slice(0, 10) === event.day &&
+        demoClubs.some((c) => c.id === v.clubId && c.shortName === event.club),
+    );
+  const [workOpen, setWorkOpen] = useState(false);
+  const notices = (data['trainer-notices'] || []).filter((r) => r.trainerId === user.id);
   const clients = personalClients(data, members, user.id);
   const sessions = data.events
     .filter((e) => e.trainer === user.name && e.day === TODAY && e.status !== 'Отменено')
     .sort((a, b) => a.time.localeCompare(b.time));
   return (
     <div className="ws-stack staff-workspace trainer-home">
+      {workOpen && (
+        <TrainerAvailability
+          user={user}
+          club={clubName.split(' · ').at(-1)!}
+          notices={notices}
+          members={members}
+          onClose={() => setWorkOpen(false)}
+        />
+      )}
       <section className="staff-actions" aria-label="Действия тренера">
         <div className="ws-actions">
           <Button
@@ -262,6 +267,9 @@ export function TrainerHome({
           >
             <Plus size={16} />
             Персональная тренировка
+          </Button>
+          <Button variant="secondary" onClick={() => setWorkOpen(true)}>
+            Рабочее время · {notices.length} уведомл.
           </Button>
           <Button variant="ghost" onClick={() => navigate('trainer-clients')}>
             <NotebookPen size={16} />
@@ -299,7 +307,7 @@ export function TrainerHome({
           aria-label="Ближайшие занятия тренера"
           tabIndex={0}
         >
-          {sessions.slice(0, 5).map((event) => (
+          {sessions.map((event) => (
             <button key={event.id} onClick={() => navigate('schedule')}>
               <time>{eventTime(event)}</time>
               <span>
@@ -316,7 +324,11 @@ export function TrainerHome({
                 </small>
               </span>
               <Status>
-                {event.kind === 'personal' ? 'Персональная' : `${event.booked}/${event.capacity}`}
+                {event.kind === 'personal'
+                  ? arrived(event)
+                    ? 'Пришёл в клуб'
+                    : 'Приход не отмечен'
+                  : `${event.booked}/${event.capacity}`}
               </Status>
               <ArrowRight size={16} />
             </button>
@@ -819,5 +831,137 @@ export function BarSales({ clubName }: { clubName: string }) {
         ]}
       />
     </section>
+  );
+}
+
+function TrainerAvailability({
+  user,
+  club,
+  notices,
+  members,
+  onClose,
+}: {
+  user: DemoUser;
+  club: string;
+  notices: DemoRecord[];
+  members: Member[];
+  onClose: () => void;
+}) {
+  const { data, put, remove } = useWorkspace();
+  const [day, setDay] = useState(TODAY);
+  const [time, setTime] = useState('09:00');
+  const [end, setEnd] = useState('18:00');
+  const [error, setError] = useState('');
+  const windows = data['trainer-availability'].filter(
+    (w) => w.trainerId === user.id && w.day === day,
+  );
+  const busy = data.events.filter(
+    (e) => e.day === day && e.trainer === user.name && e.status !== 'Отменено',
+  );
+  return (
+    <Modal title="Рабочее время" subtitle={user.name + ' · ' + club} size="wide" onClose={onClose}>
+      <div className="modal-scroll-body ws-stack">
+        <Field label="День">
+          <input
+            type="date"
+            min={TODAY}
+            value={day}
+            onChange={(e) => {
+              setDay(e.target.value);
+              setError('');
+            }}
+          />
+        </Field>
+        {windows.map((w) => (
+          <div key={w.id} className="ws-actions">
+            <strong>
+              {w.time}–{w.end} · {w.club}
+            </strong>
+            {w.club === club && (
+              <Button variant="secondary" onClick={() => remove('trainer-availability', w.id)}>
+                Убрать интервал
+              </Button>
+            )}
+          </div>
+        ))}
+        {!windows.length && (
+          <Notice>Без рабочего интервала свободные слоты не предлагаются.</Notice>
+        )}
+        <form
+          className="ws-stack"
+          onSubmit={(event) => {
+            event.preventDefault();
+            if (
+              !day ||
+              day < TODAY ||
+              time < '06:00' ||
+              end > '23:10' ||
+              Date.parse(day + 'T' + end + 'Z') - Date.parse(day + 'T' + time + 'Z') < 50 * 60000
+            )
+              return setError('Задайте не менее 50 минут с 06:00 до 23:10.');
+            if (windows.some((w) => w.time < end && time < w.end))
+              return setError('Этот интервал пересекается с рабочим временем.');
+            put('trainer-availability', {
+              id: demoId('window'),
+              trainerId: user.id,
+              club,
+              day,
+              time,
+              end,
+            });
+            setError('');
+          }}
+        >
+          <div className="ws-fields">
+            <Field label="Начало">
+              <input
+                required
+                type="time"
+                step="900"
+                value={time}
+                onChange={(e) => setTime(e.target.value)}
+              />
+            </Field>
+            <Field label="Окончание">
+              <input required type="time" value={end} onChange={(e) => setEnd(e.target.value)} />
+            </Field>
+          </div>
+          <div className="ws-actions">
+            <Button type="submit">Добавить интервал</Button>
+          </div>
+          {error && <Notice tone="warning">{error}</Notice>}
+        </form>
+        <p className="ws-muted">
+          Запись по 50 минут с шагом 15 минут. Уже назначенные занятия сохраняются при изменении
+          графика.
+        </p>
+        <h3>Занятость</h3>
+        {busy.length ? (
+          busy.map((e) => (
+            <p key={e.id}>
+              {eventTime(e)} · {e.name} · {e.club}
+            </p>
+          ))
+        ) : (
+          <p>Занятий нет</p>
+        )}
+        <h3>Уведомления о записях и отменах</h3>
+        {notices.length ? (
+          notices.map((r) => (
+            <p key={r.id}>
+              {r.name} · {dayText(r.day, true)} в {r.time} ·{' '}
+              {members.find((m) => String(m.id) === r.memberId)?.name}
+            </p>
+          ))
+        ) : (
+          <p>Новых уведомлений нет</p>
+        )}
+      </div>
+      <div className="modal-actions">
+        <Button variant="secondary" onClick={onClose}>
+          Закрыть
+        </Button>
+      </div>
+    </Modal>
   );
 }

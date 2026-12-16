@@ -1,0 +1,993 @@
+{
+  "views": [
+    {
+      "width": 1440,
+      "theme": "",
+      "searchGeometry": {
+        "height": 44,
+        "offset": "-3px",
+        "width": "2px"
+      },
+      "phones": [
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        }
+      ],
+      "timeline": {
+        "viewport": 1090,
+        "content": 1090,
+        "svg": 1090
+      },
+      "timelineSize": {
+        "height": 380,
+        "font": 16
+      },
+      "dayLabels": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06"
+      ],
+      "donutSize": 380,
+      "pyramid": {
+        "width": 1090,
+        "content": 1090,
+        "tracks": [
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477
+        ],
+        "heights": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      "barSizes": [
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 666.046875,
+          "value": 990000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 363.296875,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 363.296875,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 181.640625,
+          "value": 270000,
+          "maximum": 990000
+        }
+      ],
+      "filterHeights": [
+        36,
+        36,
+        36,
+        36
+      ]
+    },
+    {
+      "width": 1440,
+      "theme": "?theme=111111",
+      "searchGeometry": {
+        "height": 44,
+        "offset": "-3px",
+        "width": "2px"
+      },
+      "phones": [
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        }
+      ],
+      "timeline": {
+        "viewport": 1090,
+        "content": 1090,
+        "svg": 1090
+      },
+      "timelineSize": {
+        "height": 380,
+        "font": 16
+      },
+      "dayLabels": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06"
+      ],
+      "donutSize": 380,
+      "pyramid": {
+        "width": 1090,
+        "content": 1090,
+        "tracks": [
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477
+        ],
+        "heights": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      "barSizes": [
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 666.046875,
+          "value": 990000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 363.296875,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 363.296875,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 181.640625,
+          "value": 270000,
+          "maximum": 990000
+        }
+      ],
+      "filterHeights": [
+        36,
+        36,
+        36,
+        36
+      ]
+    },
+    {
+      "width": 1440,
+      "theme": "?style=contrast",
+      "searchGeometry": {
+        "height": 44,
+        "offset": "-3px",
+        "width": "2px"
+      },
+      "phones": [
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        }
+      ],
+      "timeline": {
+        "viewport": 1090,
+        "content": 1090,
+        "svg": 1090
+      },
+      "timelineSize": {
+        "height": 380,
+        "font": 16
+      },
+      "dayLabels": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06"
+      ],
+      "donutSize": 380,
+      "pyramid": {
+        "width": 1090,
+        "content": 1090,
+        "tracks": [
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477
+        ],
+        "heights": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      "barSizes": [
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 666.046875,
+          "value": 990000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 363.296875,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 363.296875,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 181.640625,
+          "value": 270000,
+          "maximum": 990000
+        }
+      ],
+      "filterHeights": [
+        36,
+        36,
+        36,
+        36
+      ]
+    },
+    {
+      "width": 1440,
+      "theme": "?theme=202020&style=vivid",
+      "searchGeometry": {
+        "height": 44,
+        "offset": "-3px",
+        "width": "2px"
+      },
+      "phones": [
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 36,
+          "wrap": "nowrap"
+        }
+      ],
+      "timeline": {
+        "viewport": 1090,
+        "content": 1090,
+        "svg": 1090
+      },
+      "timelineSize": {
+        "height": 380,
+        "font": 16
+      },
+      "dayLabels": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06"
+      ],
+      "donutSize": 380,
+      "pyramid": {
+        "width": 1090,
+        "content": 1090,
+        "tracks": [
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477,
+          477
+        ],
+        "heights": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      "barSizes": [
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 666.046875,
+          "value": 990000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 363.296875,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 363.296875,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 666.046875,
+          "fillWidth": 181.640625,
+          "value": 270000,
+          "maximum": 990000
+        }
+      ],
+      "filterHeights": [
+        36,
+        36,
+        36,
+        36
+      ]
+    },
+    {
+      "width": 390,
+      "theme": "",
+      "searchGeometry": {
+        "height": 44,
+        "offset": "-3px",
+        "width": "2px"
+      },
+      "phones": [
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        }
+      ],
+      "timeline": {
+        "viewport": 282,
+        "content": 968,
+        "svg": 968
+      },
+      "timelineSize": {
+        "height": 320,
+        "font": 16
+      },
+      "dayLabels": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06"
+      ],
+      "donutSize": 282,
+      "pyramid": {
+        "width": 282,
+        "content": 282,
+        "tracks": [
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101
+        ],
+        "heights": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      "barSizes": [
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 282,
+          "value": 990000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 153.8125,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 153.8125,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 76.90625,
+          "value": 270000,
+          "maximum": 990000
+        }
+      ],
+      "filterHeights": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    {
+      "width": 390,
+      "theme": "?theme=111111",
+      "searchGeometry": {
+        "height": 44,
+        "offset": "-3px",
+        "width": "2px"
+      },
+      "phones": [
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        }
+      ],
+      "timeline": {
+        "viewport": 282,
+        "content": 968,
+        "svg": 968
+      },
+      "timelineSize": {
+        "height": 320,
+        "font": 16
+      },
+      "dayLabels": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06"
+      ],
+      "donutSize": 282,
+      "pyramid": {
+        "width": 282,
+        "content": 282,
+        "tracks": [
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101
+        ],
+        "heights": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      "barSizes": [
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 282,
+          "value": 990000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 153.8125,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 153.8125,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 76.90625,
+          "value": 270000,
+          "maximum": 990000
+        }
+      ],
+      "filterHeights": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    {
+      "width": 390,
+      "theme": "?style=contrast",
+      "searchGeometry": {
+        "height": 44,
+        "offset": "-3px",
+        "width": "2px"
+      },
+      "phones": [
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        }
+      ],
+      "timeline": {
+        "viewport": 282,
+        "content": 968,
+        "svg": 968
+      },
+      "timelineSize": {
+        "height": 320,
+        "font": 16
+      },
+      "dayLabels": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06"
+      ],
+      "donutSize": 282,
+      "pyramid": {
+        "width": 282,
+        "content": 282,
+        "tracks": [
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101
+        ],
+        "heights": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      "barSizes": [
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 282,
+          "value": 990000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 153.8125,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 153.8125,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 76.90625,
+          "value": 270000,
+          "maximum": 990000
+        }
+      ],
+      "filterHeights": [
+        44,
+        44,
+        44,
+        44
+      ]
+    },
+    {
+      "width": 390,
+      "theme": "?theme=202020&style=vivid",
+      "searchGeometry": {
+        "height": 44,
+        "offset": "-3px",
+        "width": "2px"
+      },
+      "phones": [
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        },
+        {
+          "h": 44,
+          "wrap": "nowrap"
+        }
+      ],
+      "timeline": {
+        "viewport": 282,
+        "content": 968,
+        "svg": 968
+      },
+      "timelineSize": {
+        "height": 320,
+        "font": 16
+      },
+      "dayLabels": [
+        "01",
+        "02",
+        "03",
+        "04",
+        "05",
+        "06"
+      ],
+      "donutSize": 282,
+      "pyramid": {
+        "width": 282,
+        "content": 282,
+        "tracks": [
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101,
+          101
+        ],
+        "heights": [
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24,
+          24
+        ]
+      },
+      "barSizes": [
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 282,
+          "value": 990000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 153.8125,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 153.8125,
+          "value": 540000,
+          "maximum": 990000
+        },
+        {
+          "height": 24,
+          "fillHeight": 24,
+          "width": 282,
+          "fillWidth": 76.90625,
+          "value": 270000,
+          "maximum": 990000
+        }
+      ],
+      "filterHeights": [
+        44,
+        44,
+        44,
+        44
+      ]
+    }
+  ],
+  "compactViews": [
+    {
+      "width": 320,
+      "theme": "",
+      "measure": "Количество покупок",
+      "size": {
+        "width": 212,
+        "content": 212
+      }
+    },
+    {
+      "width": 320,
+      "theme": "",
+      "measure": "Сумма",
+      "size": {
+        "width": 212,
+        "content": 212
+      }
+    },
+    {
+      "width": 320,
+      "theme": "?theme=111111",
+      "measure": "Количество покупок",
+      "size": {
+        "width": 212,
+        "content": 212
+      }
+    },
+    {
+      "width": 320,
+      "theme": "?theme=111111",
+      "measure": "Сумма",
+      "size": {
+        "width": 212,
+        "content": 212
+      }
+    },
+    {
+      "width": 320,
+      "theme": "?style=contrast",
+      "measure": "Количество покупок",
+      "size": {
+        "width": 212,
+        "content": 212
+      }
+    },
+    {
+      "width": 320,
+      "theme": "?style=contrast",
+      "measure": "Сумма",
+      "size": {
+        "width": 212,
+        "content": 212
+      }
+    },
+    {
+      "width": 320,
+      "theme": "?theme=202020&style=vivid",
+      "measure": "Количество покупок",
+      "size": {
+        "width": 212,
+        "content": 212
+      }
+    },
+    {
+      "width": 320,
+      "theme": "?theme=202020&style=vivid",
+      "measure": "Сумма",
+      "size": {
+        "width": 212,
+        "content": 212
+      }
+    }
+  ],
+  "scenarios": [
+    "compatible period and club follow family navigation, including previously visited views",
+    "new client list, sources and legacy alias have one visible criterion",
+    "trainer matrix measure, full view, trend and year boundary",
+    "group finance trainer/program/lesson views",
+    "planning modes live inside schedule and return to calendar",
+    "fitness director editing from home and calendar, room selection, reset and focus",
+    "new client registration omits email",
+    "live stable semantic colors and field error association"
+  ],
+  "errors": []
+}

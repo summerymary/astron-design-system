@@ -1778,10 +1778,10 @@ body [data-ui='stats'] .stats-network-route {
 body [data-ui='stats'] .stats-network-node circle {
   fill: var(--color-canvas);
 }
- [data-ui='client-finance-journal'] .client-finance-amount[data-direction='credit'] {
+[data-ui='client-finance-journal'] .client-finance-amount[data-direction='credit'] {
   color: var(--color-success);
 }
- [data-ui='client-finance-journal'] .client-finance-amount[data-direction='debit'] {
+[data-ui='client-finance-journal'] .client-finance-amount[data-direction='debit'] {
   color: var(--color-danger);
 }
 @container workspace (max-width: 700px) {
@@ -2008,6 +2008,14 @@ body .visit-pass-row {
   color: var(--color-text);
   cursor: pointer;
 }
+body .visit-pass-row:has(input:disabled) {
+  cursor: not-allowed;
+  border-color: var(--color-line);
+  background: var(--color-surface-muted);
+}
+body .visit-pass-reason {
+  color: var(--color-muted);
+}
 body .visit-pass-row:hover {
   border-color: var(--color-accent);
 }
@@ -2220,13 +2228,17 @@ body .schedule-day-board thead th {
   font-size: 13px;
 }
 body .schedule-day-board th:first-child {
-  width: 64px;
+  width: 76px;
   position: sticky;
   left: 0;
   background: var(--color-surface);
   z-index: 2;
   font-family: var(--font-mono);
   padding: 4px 8px;
+}
+body .schedule-day-board tbody th time {
+  font-size: 16px;
+  font-weight: 700;
 }
 body .schedule-day-board thead th:first-child {
   z-index: 4;
@@ -2647,6 +2659,17 @@ body .shift-detail-actions {
     font-size: 14px;
   }
 }
+@container report-chart (max-width: 250px) {
+  .report-pyramid-heading,
+  .report-pyramid-row {
+    grid-template-columns: minmax(0, 1fr) 60px minmax(0, 1fr);
+    gap: 4px;
+  }
+  .report-pyramid-heading {
+    font-size: 13px;
+    overflow-wrap: anywhere;
+  }
+}
 /* Shared four-digit PIN entry: the form uses the common control styles. */
 .pin-entry {
   display: grid;
@@ -2909,6 +2932,10 @@ body
   scrollbar-gutter: stable;
   padding-inline-end: var(--scrollbar-clearance);
   padding-block-end: var(--scrollbar-clearance);
+}
+/* The SVG uses clientWidth and has its own 16px inline inset. Only the horizontal rail needs clearance. */
+body .report-chart-scroll {
+  padding-inline-end: 0;
 }
 /* Tabs already have internal padding; keep their underline clear of the rail. */
 body

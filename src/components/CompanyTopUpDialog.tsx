@@ -1,3 +1,4 @@
+import { ArrowLeft } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import type { DemoRecord } from '../data/workspace';
@@ -55,7 +56,6 @@ export function CompanyTopUpDialog({
             amount,
             comment,
             method: payment.method as 'Наличные' | 'Безналичная оплата',
-            receipt: payment.receipt,
             received,
             clubId,
             stamp: demoStamp(nextDemoNow()),
@@ -89,7 +89,7 @@ export function CompanyTopUpDialog({
                 'После зачисления': money(balance / 100 + value),
                 Клуб: club?.name || 'Не выбран',
                 Администратор: user.name,
-                'Демонстрационный чек': payment.receipt ? 'Сформировать' : 'Не формировать',
+                'Демонстрационный чек': 'Сформируется автоматически',
                 Комментарий: comment || '—',
               }).map(([label, text]) => (
                 <div key={label}>
@@ -166,7 +166,14 @@ export function CompanyTopUpDialog({
               } else onClose();
             }}
           >
-            {review ? 'Назад' : 'Отмена'}
+            {review ? (
+              <>
+                <ArrowLeft size={16} />
+                Назад
+              </>
+            ) : (
+              'Отмена'
+            )}
           </Button>
           <Button type="submit">
             {review ? 'Подтвердить пополнение' : 'Проверить пополнение'}

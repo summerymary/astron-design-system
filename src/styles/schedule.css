@@ -763,6 +763,15 @@
     margin-left: auto;
     flex-shrink: 0;
   }
+  .calendar-toolbar .calendar-filter-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .calendar-toolbar .calendar-create {
+    flex-wrap: wrap;
+    min-width: 0;
+  }
   .calendar-is-admin .calendar-admin-filter-toggle {
     display: flex;
     flex: 1 1 170px;
@@ -776,6 +785,13 @@
   .calendar-admin-filter-toggle > .calendar-filter-summary {
     flex: 1;
     min-width: 0;
+    line-height: 1.2;
+  }
+  .calendar-filter-summary small {
+    display: block;
+    font-size: var(--text-caption);
+    font-weight: 400;
+    color: var(--color-muted);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -788,7 +804,7 @@
     display: flex;
     align-items: center;
   }
-  .calendar-admin-filter-toggle .is-open {
+  .calendar-filter-toggle .is-open {
     transform: rotate(90deg);
   }
   .calendar-is-admin .calendar-week-strip,
@@ -853,6 +869,11 @@
     .calendar-create:has(.button) {
       grid-column: 1 / -1;
       flex-wrap: wrap;
+    }
+    .calendar-toolbar :is(.calendar-edit-schedule, .calendar-filter-toggle, .ws-tabs) {
+      grid-column: 1 / -1;
+      min-width: 0;
+      white-space: normal;
     }
     .calendar-week-label {
       grid-column: 1 / -1;

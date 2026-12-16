@@ -1,9 +1,11 @@
+import { CalendarDays } from 'lucide-react';
+import type { Navigate } from '../components/WorkspaceUI';
 import { Stats } from '../components/WorkspaceUI';
-import { CountBadge, SectionTitle, StatusBadge } from '../components/ui';
+import { Button, CountBadge, SectionTitle, StatusBadge } from '../components/ui';
 import { roleHomes } from '../data/roles';
 import type { DemoUser } from '../types';
 
-export function RoleOverview({ user }: { user: DemoUser }) {
+export function RoleOverview({ user, navigate }: { user: DemoUser; navigate: Navigate }) {
   const home = roleHomes[user.role];
   return (
     <div className="role-overview">
@@ -19,7 +21,16 @@ export function RoleOverview({ user }: { user: DemoUser }) {
         <SectionTitle
           title={home.itemsTitle}
           subtitle={home.itemsCaption}
-          action={<CountBadge>{home.items.length}</CountBadge>}
+          action={
+            user.role === 'fitness-director' ? (
+              <Button onClick={() => navigate('schedule', undefined, 'schedule-draft')}>
+                <CalendarDays size={18} />
+                Редактировать расписание
+              </Button>
+            ) : (
+              <CountBadge>{home.items.length}</CountBadge>
+            )
+          }
         />
         <div className="home-records" role="region" aria-label={home.itemsTitle} tabIndex={0}>
           {home.items.map((item) => (

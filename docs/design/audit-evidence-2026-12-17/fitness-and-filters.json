@@ -1,0 +1,709 @@
+{
+  "summary": [
+    {
+      "role": "fitness-director",
+      "width": 1280,
+      "theme": "",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 1280,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 122
+    },
+    {
+      "role": "administrator",
+      "width": 1280,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 56
+    },
+    {
+      "role": "club-director",
+      "width": 1280,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 122
+    },
+    {
+      "role": "trainer",
+      "width": 1280,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 130
+    },
+    {
+      "role": "fitness-director",
+      "width": 1024,
+      "theme": "",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 1024,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 172
+    },
+    {
+      "role": "administrator",
+      "width": 1024,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 116
+    },
+    {
+      "role": "club-director",
+      "width": 1024,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 172
+    },
+    {
+      "role": "trainer",
+      "width": 1024,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 128
+    },
+    {
+      "role": "fitness-director",
+      "width": 390,
+      "theme": "",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 390,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 381
+    },
+    {
+      "role": "administrator",
+      "width": 390,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 228
+    },
+    {
+      "role": "club-director",
+      "width": 390,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 329
+    },
+    {
+      "role": "trainer",
+      "width": 390,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 316
+    },
+    {
+      "role": "fitness-director",
+      "width": 320,
+      "theme": "",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 320,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 457
+    },
+    {
+      "role": "administrator",
+      "width": 320,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 280
+    },
+    {
+      "role": "club-director",
+      "width": 320,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 381
+    },
+    {
+      "role": "trainer",
+      "width": 320,
+      "theme": "",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 316
+    },
+    {
+      "role": "fitness-director",
+      "width": 1280,
+      "theme": "?theme=111111",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 1280,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 122
+    },
+    {
+      "role": "administrator",
+      "width": 1280,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 56
+    },
+    {
+      "role": "club-director",
+      "width": 1280,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 122
+    },
+    {
+      "role": "trainer",
+      "width": 1280,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 130
+    },
+    {
+      "role": "fitness-director",
+      "width": 1024,
+      "theme": "?theme=111111",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 1024,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 172
+    },
+    {
+      "role": "administrator",
+      "width": 1024,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 116
+    },
+    {
+      "role": "club-director",
+      "width": 1024,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 172
+    },
+    {
+      "role": "trainer",
+      "width": 1024,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 128
+    },
+    {
+      "role": "fitness-director",
+      "width": 390,
+      "theme": "?theme=111111",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 390,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 381
+    },
+    {
+      "role": "administrator",
+      "width": 390,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 228
+    },
+    {
+      "role": "club-director",
+      "width": 390,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 329
+    },
+    {
+      "role": "trainer",
+      "width": 390,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 316
+    },
+    {
+      "role": "fitness-director",
+      "width": 320,
+      "theme": "?theme=111111",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 320,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 457
+    },
+    {
+      "role": "administrator",
+      "width": 320,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 280
+    },
+    {
+      "role": "club-director",
+      "width": 320,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 381
+    },
+    {
+      "role": "trainer",
+      "width": 320,
+      "theme": "?theme=111111",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 316
+    },
+    {
+      "role": "fitness-director",
+      "width": 1280,
+      "theme": "?style=contrast",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 1280,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 122
+    },
+    {
+      "role": "administrator",
+      "width": 1280,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 56
+    },
+    {
+      "role": "club-director",
+      "width": 1280,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 122
+    },
+    {
+      "role": "trainer",
+      "width": 1280,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 130
+    },
+    {
+      "role": "fitness-director",
+      "width": 1024,
+      "theme": "?style=contrast",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 1024,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 172
+    },
+    {
+      "role": "administrator",
+      "width": 1024,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 116
+    },
+    {
+      "role": "club-director",
+      "width": 1024,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 172
+    },
+    {
+      "role": "trainer",
+      "width": 1024,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 128
+    },
+    {
+      "role": "fitness-director",
+      "width": 390,
+      "theme": "?style=contrast",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 390,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 381
+    },
+    {
+      "role": "administrator",
+      "width": 390,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 228
+    },
+    {
+      "role": "club-director",
+      "width": 390,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 329
+    },
+    {
+      "role": "trainer",
+      "width": 390,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 316
+    },
+    {
+      "role": "fitness-director",
+      "width": 320,
+      "theme": "?style=contrast",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 320,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 457
+    },
+    {
+      "role": "administrator",
+      "width": 320,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 280
+    },
+    {
+      "role": "club-director",
+      "width": 320,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 381
+    },
+    {
+      "role": "trainer",
+      "width": 320,
+      "theme": "?style=contrast",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 316
+    },
+    {
+      "role": "fitness-director",
+      "width": 1280,
+      "theme": "?theme=202020&style=vivid",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 1280,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 122
+    },
+    {
+      "role": "administrator",
+      "width": 1280,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 56
+    },
+    {
+      "role": "club-director",
+      "width": 1280,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 122
+    },
+    {
+      "role": "trainer",
+      "width": 1280,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 130
+    },
+    {
+      "role": "fitness-director",
+      "width": 1024,
+      "theme": "?theme=202020&style=vivid",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 1024,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 172
+    },
+    {
+      "role": "administrator",
+      "width": 1024,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 116
+    },
+    {
+      "role": "club-director",
+      "width": 1024,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 172
+    },
+    {
+      "role": "trainer",
+      "width": 1024,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 128
+    },
+    {
+      "role": "fitness-director",
+      "width": 390,
+      "theme": "?theme=202020&style=vivid",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 390,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 381
+    },
+    {
+      "role": "administrator",
+      "width": 390,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 228
+    },
+    {
+      "role": "club-director",
+      "width": 390,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 329
+    },
+    {
+      "role": "trainer",
+      "width": 390,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 316
+    },
+    {
+      "role": "fitness-director",
+      "width": 320,
+      "theme": "?theme=202020&style=vivid",
+      "home": true,
+      "page": 0,
+      "clip": []
+    },
+    {
+      "role": "fitness-director",
+      "width": 320,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 457
+    },
+    {
+      "role": "administrator",
+      "width": 320,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 280
+    },
+    {
+      "role": "club-director",
+      "width": 320,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 381
+    },
+    {
+      "role": "trainer",
+      "width": 320,
+      "theme": "?theme=202020&style=vivid",
+      "home": false,
+      "page": 0,
+      "clip": [],
+      "toolbar": 316
+    }
+  ],
+  "issues": []
+}

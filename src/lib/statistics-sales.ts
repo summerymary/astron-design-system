@@ -270,7 +270,7 @@ export function financialStatistics(
             corporate,
             website: e?.website || 0,
             account,
-            credit: e?.credit || 0,
+            credit: e ? e.credit + e.bankNet + e.bankFee : 0,
           };
         });
         for (const k of [

@@ -167,9 +167,6 @@ h3 {
   -webkit-text-fill-color: var(--color-muted);
   background-color: var(--color-surface-muted);
 }
-.calendar-filter-toggle {
-  display: none;
-}
 .type-display {
   font-size: var(--text-display);
   line-height: 1.2;
@@ -191,34 +188,6 @@ h3 {
   line-height: 1.5;
 }
 @container calendar (max-width: 540px) {
-  .calendar-filter-toggle {
-    display: flex;
-    align-items: center;
-    gap: 8px;
-    width: calc(100% - 20px);
-    min-height: 44px;
-    margin: 0 10px 10px;
-    padding: 9px 12px;
-    border: 1px solid var(--color-line);
-    border-radius: var(--radius-control);
-    background: var(--color-surface-subtle);
-    color: var(--color-text);
-    font-size: var(--text-caption);
-    text-align: left;
-  }
-  .calendar-filter-toggle > span {
-    flex: 1;
-    min-width: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    text-overflow: ellipsis;
-  }
-  .calendar-filter-toggle > b {
-    font-size: var(--text-caption);
-  }
-  .calendar-filter-toggle .is-open {
-    transform: rotate(90deg);
-  }
   .calendar-filters:not(.is-expanded) {
     display: none;
   }

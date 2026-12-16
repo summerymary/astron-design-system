@@ -312,6 +312,35 @@ try {
   await p.getByRole('button', { name: 'Вернуться в календарь', exact: true }).click();
   await p.locator('.calendar-toolbar').waitFor();
   evidence.scenarios.push('planning modes live inside schedule and return to calendar');
+  await p.goto(`${base}#/overview?role=fitness-director`);
+  const editSchedule = p.getByRole('button', { name: 'Редактировать расписание', exact: true });
+  await editSchedule.click();
+  await p.getByRole('button', { name: 'В черновик', exact: true }).waitFor();
+  await p.keyboard.press('Escape');
+  await editSchedule.click();
+  await p.getByRole('button', { name: 'В черновик', exact: true }).waitFor();
+  await p.keyboard.press('Escape');
+  const filters = p.getByRole('button', { name: 'Фильтры расписания', exact: true });
+  await filters.click();
+  await p.getByRole('combobox', { name: 'Зал', exact: true }).click();
+  await p.getByRole('option', { name: 'Большой зал', exact: true }).click();
+  await p.getByRole('button', { name: /Показать \d+ заняти/ }).click();
+  assert.equal(await filters.locator('.calendar-filter-count').innerText(), '1');
+  await filters.click();
+  await p.getByRole('button', { name: 'Сбросить фильтры' }).click();
+  await p.keyboard.press('Escape');
+  await p.locator('.modal').waitFor({ state: 'hidden' });
+  assert.equal(await filters.locator('.calendar-filter-count').count(), 0);
+  assert.ok(await filters.evaluate((el) => el === document.activeElement));
+  evidence.scenarios.push(
+    'fitness director editing from home and calendar, room selection, reset and focus',
+  );
+  await p.goto(`${base}#/overview?role=administrator`);
+  await p.getByRole('button', { name: 'Добавить клиента', exact: true }).first().click();
+  await p.locator('.new-client-form').waitFor();
+  assert.equal(await p.locator('.new-client-form input[type=email]').count(), 0);
+  await p.keyboard.press('Escape');
+  evidence.scenarios.push('new client registration omits email');
   await p.goto(`${base}design-system.html`);
   await p.getByRole('button', { name: /Единые правила/ }).click();
   const stable = p

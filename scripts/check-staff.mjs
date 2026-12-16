@@ -359,6 +359,16 @@ assert.equal(canCopySchedule(admin), false);
 assert.equal(canCopySchedule(trainer), false);
 assert.equal(canCopySchedule(bartender), false);
 assert.equal(canCancelEvent(session, admin), false);
+const futurePT = { ...session, kind: 'personal', present: '', day: '2026-11-07', time: '13:00' };
+assert.ok(canCancelEvent(futurePT, admin, '2026-11-06T15:00', session.club));
+for (const changed of [
+  { kind: 'group' },
+  { present: '1001' },
+  { status: 'Отменено' },
+  { day: '2026-11-05' },
+  { club: 'Восточный' },
+])
+  assert.ok(!canCancelEvent({ ...futurePT, ...changed }, admin, '2026-11-06T15:00', session.club));
 assert.equal(canCancelEvent({ ...session, status: 'Отменено' }, admin), false);
 assert.equal(
   personalScopeError(session, admin, data['personal-clients']),

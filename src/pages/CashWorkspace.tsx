@@ -3,7 +3,14 @@ import { Field } from '../components/Field';
 import { clientName } from '../lib/client-display';
 import { demoStamp, nextDemoNow } from '../lib/demo-clock';
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowDownLeft, ArrowUpRight, Banknote, ChevronRight, CreditCard } from 'lucide-react';
+import {
+  ArrowLeft,
+  ArrowDownLeft,
+  ArrowUpRight,
+  Banknote,
+  ChevronRight,
+  CreditCard,
+} from 'lucide-react';
 import { Button, Modal } from '../components/ui';
 import { Select } from '../components/Select';
 import { Empty, Notice, Stats, Tabs } from '../components/WorkspaceUI';
@@ -24,6 +31,7 @@ import '../styles/cash.css';
 
 const rubles = (cents: number) => money(cents / 100);
 const kinds = {
+  'account-topup': 'Пополнение лицевого счёта',
   'company-topup': 'Пополнение счёта компании',
   sale: 'Продажа',
   deposit: 'Внесение',
@@ -496,7 +504,12 @@ export function CashWorkspace({
                 Приход: rubles(cashFlow(detail).income),
                 Расход: rubles(cashFlow(detail).expense),
                 'Подарочная карта': rubles(detail.gift),
-                'В долг': rubles(detail.credit),
+                ...(detail.credit ? { 'В долг': rubles(detail.credit) } : {}),
+                ...(detail.bankNet
+                  ? { 'Комиссия банка': rubles(detail.bankFee), 'От банка': rubles(detail.bankNet) }
+                  : {}),
+                ...(detail.account ? { 'Лицевой счёт': rubles(detail.account) } : {}),
+                ...(detail.corporate ? { 'Корпоративный счёт': rubles(detail.corporate) } : {}),
                 'Номер демочека': detail.receipt || 'Не сформирован',
                 Комментарий: detail.comment || '—',
               }).map(([label, value]) => (
@@ -612,7 +625,14 @@ export function CashWorkspace({
                 type="button"
                 onClick={review ? () => setReview(false) : closeMovement}
               >
-                {review ? 'Назад' : 'Отмена'}
+                {review ? (
+                  <>
+                    <ArrowLeft size={16} />
+                    Назад
+                  </>
+                ) : (
+                  'Отмена'
+                )}
               </Button>
               <Button type="submit">{review ? 'Подтвердить демооперацию' : 'Проверить'}</Button>
             </div>

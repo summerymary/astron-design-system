@@ -753,3 +753,35 @@ assert.throws(() => trainingVisit({ ...senior, 'trainer-profiles': [] }, request
 console.log(
   'Roster debit checks passed: atomic usage/presence/receipt, activation, independent balances, repeat protection, schedule windows, pass restrictions, trainer category and minor supervision.',
 );
+
+{
+  const { birthdayOffer } = await import(
+    await load(new URL('../src/lib/birthday.ts', import.meta.url))
+  );
+  const rule = {
+    id: 'birthday',
+    before: '3',
+    after: '3',
+    percent: '10',
+    limit: '1',
+    mode: 'exclude',
+    plans: 'special',
+  };
+  const config = { preferences: [rule], ledger: [] };
+  const offer = (date, plan = 'basic', source = config) =>
+    birthdayOffer(source, 1, '1990-01-01', date, plan);
+  assert.equal(offer('2026-12-28'), null);
+  assert.equal(offer('2026-12-29').percent, 10);
+  assert.equal(offer('2027-01-04', 'special').percent, 0);
+  assert.equal(offer('2027-01-04').percent, 10);
+  assert.equal(offer('2027-01-05'), null);
+  assert.equal(
+    offer('2027-01-01', 'basic', {
+      ...config,
+      ledger: [{ birthday: '2027-01-01', memberId: '1', status: 'Оплачено' }],
+    }).percent,
+    0,
+  );
+  assert.equal(offer('2027-01-01', 'basic', { preferences: [] }).percent, 0);
+  console.log('Birthday period, year boundary, exclusions and one-use limit passed.');
+}

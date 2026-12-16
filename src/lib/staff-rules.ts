@@ -89,9 +89,23 @@ export function canCopySchedule(user: DemoUser): boolean {
 export function canDeleteEvent(event: DemoRecord, user: DemoUser): boolean {
   return user.role !== 'administrator' && canManageEvent(event, user);
 }
-export function canCancelEvent(event: DemoRecord, user: DemoUser): boolean {
+export function canCancelEvent(
+  event: DemoRecord,
+  user: DemoUser,
+  at?: string,
+  club?: string,
+): boolean {
   if (['Завершено', 'Отменено'].includes(event.status)) return false;
-  return user.role !== 'administrator' && canManageEvent(event, user);
+  if (user.role === 'administrator')
+    return (
+      !!at &&
+      !!club &&
+      event.club === club &&
+      event.kind === 'personal' &&
+      !event.present &&
+      event.day + 'T' + event.time > at
+    );
+  return canManageEvent(event, user);
 }
 export function personalScopeError(
   event: DemoRecord,
@@ -99,7 +113,7 @@ export function personalScopeError(
   assignments: DemoRecord[],
 ): string | null {
   // Reception may create only a validated, assigned personal appointment.
-  // General calendar creation/moving/cancellation/deletion rights remain unchanged.
+  // Cancelling a future personal session is checked separately by canCancelEvent.
   if (!canCreateEvent(user) && user.role !== 'administrator')
     return 'Эта роль не добавляет тренировки.';
   if (user.role === 'trainer' && (event.trainerId !== user.id || event.trainer !== user.name))

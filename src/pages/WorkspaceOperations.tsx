@@ -854,9 +854,7 @@ export function BarWorkspace({
                   );
                   setCart({});
                   setPaymentError(false);
-                  setMessage(
-                    'Демозаказ сохранён. Остатки, подарочная карта и задолженность обновлены по выбранной оплате.',
-                  );
+                  setMessage('Демозаказ оплачен. Остатки обновлены, чек сформирован.');
                 } catch (cause) {
                   setPaymentError(true);
                   setMessage(

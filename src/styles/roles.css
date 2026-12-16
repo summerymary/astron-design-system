@@ -95,6 +95,7 @@
   margin-bottom: 20px;
 }
 .role-items > .section-heading {
+  flex-wrap: wrap;
   padding: 24px;
 }
 .role-item {
