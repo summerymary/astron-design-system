@@ -13,12 +13,16 @@ export type CashEvent = {
   comment: string;
   receipt: string;
   method: string;
-  kind: 'sale' | 'deposit' | 'withdrawal' | 'refund' | 'company-topup';
+  kind: 'sale' | 'deposit' | 'withdrawal' | 'refund' | 'company-topup' | 'account-topup';
   cash: number;
   card: number;
   website: number;
   gift: number;
   credit: number;
+  bankNet: number;
+  bankFee: number;
+  account: number;
+  corporate: number;
 };
 export const cashPaymentFilters = [
   ['all', 'Любая оплата'],
@@ -45,9 +49,13 @@ export function cashCents(value: string | number | undefined): number {
 export function cashJournal(ledger: DemoRecord[], movements: DemoRecord[]): CashEvent[] {
   return [...ledger.filter((row) => row.category !== 'Бар'), ...movements]
     .map((row) => {
-      const kind: CashEvent['kind'] = ['deposit', 'withdrawal', 'refund', 'company-topup'].includes(
-        row.kind,
-      )
+      const kind: CashEvent['kind'] = [
+        'deposit',
+        'withdrawal',
+        'refund',
+        'company-topup',
+        'account-topup',
+      ].includes(row.kind)
         ? (row.kind as CashEvent['kind'])
         : 'sale';
       const amount = cashCents(row.amount);
@@ -77,6 +85,10 @@ export function cashJournal(ledger: DemoRecord[], movements: DemoRecord[]): Cash
             : row.method === 'Подарочная карта'
               ? amount
               : 0,
+        bankNet: cashCents(row.bankNet),
+        bankFee: cashCents(row.bankFee),
+        account: cashCents(row.accountAmount),
+        corporate: cashCents(row.corporateAmount),
         credit:
           row.creditAmount !== undefined
             ? cashCents(row.creditAmount)
@@ -88,7 +100,7 @@ export function cashJournal(ledger: DemoRecord[], movements: DemoRecord[]): Cash
     .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
 }
 export function cashFlow(row: CashEvent) {
-  const amount = row.cash + row.card + row.website;
+  const amount = row.cash + row.card + row.website + row.bankNet;
   const expense = row.kind === 'withdrawal' || row.kind === 'refund';
   return { income: expense ? 0 : amount, expense: expense ? amount : 0 };
 }
@@ -97,9 +109,9 @@ export function filterCashJournal(rows: CashEvent[], date: string, club: string,
     if ((date && row.date !== date) || (club !== 'all' && row.club !== club)) return false;
     switch (payment) {
       case 'cash':
-        return ['sale', 'company-topup'].includes(row.kind) && row.cash > 0;
+        return ['sale', 'company-topup', 'account-topup'].includes(row.kind) && row.cash > 0;
       case 'card':
-        return ['sale', 'company-topup'].includes(row.kind) && row.card > 0;
+        return ['sale', 'company-topup', 'account-topup'].includes(row.kind) && row.card > 0;
       case 'refund':
         return row.kind === 'refund' && row.cash > 0;
       case 'withdrawal':
@@ -113,7 +125,7 @@ export function filterCashJournal(rows: CashEvent[], date: string, club: string,
       case 'card-refund':
         return row.kind === 'refund' && row.card > 0;
       case 'credit':
-        return row.credit > 0;
+        return row.credit > 0 || row.method === 'В кредит';
       case 'gift':
         return row.gift > 0;
       case 'split':

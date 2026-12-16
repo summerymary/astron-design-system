@@ -11,7 +11,10 @@ export function companyBalance(data: Data, companyId: string) {
   if (!company) throw new Error('Компания не найдена.');
   return (data['company-account-operations'] || [])
     .filter((row) => row.companyId === companyId)
-    .reduce((sum, row) => sum + cashCents(row.amount), cashCents(company.openingBalance));
+    .reduce(
+      (sum, row) => sum + (row.direction === 'debit' ? -1 : 1) * cashCents(row.amount),
+      cashCents(company.openingBalance),
+    );
 }
 
 export function companyTopUpCents(amount: string) {
@@ -32,7 +35,6 @@ export type CompanyTopUpRequest = {
   stamp: string;
   comment: string;
   received: boolean;
-  receipt: boolean;
 };
 
 /** One confirmation writes the account operation, cash receipt and audit together. */
@@ -88,7 +90,7 @@ export function topUpCompany(data: Data, request: CompanyTopUpRequest, user: Dem
     cardAmount: request.method === 'Безналичная оплата' ? String(cents / 100) : '0',
     method: request.method,
     comment: request.comment.trim(),
-    receiptNumber: request.receipt ? `DEMO-${request.id.toUpperCase()}` : '',
+    receiptNumber: `DEMO-${request.id.toUpperCase()}`,
     status: 'Зачислено',
   };
   return {
@@ -98,9 +100,7 @@ export function topUpCompany(data: Data, request: CompanyTopUpRequest, user: Dem
       ...(data['cash-events'] || []),
       { ...row, name: `${row.name} · ${company.name}` },
     ],
-    receipts: request.receipt
-      ? [...(data.receipts || []), { ...row, id: `receipt-${row.id}` }]
-      : data.receipts || [],
+    receipts: [...(data.receipts || []), { ...row, id: `receipt-${row.id}` }],
     logs: [
       ...(data.logs || []),
       {

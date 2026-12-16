@@ -55,8 +55,14 @@ export function cancelMembershipVisit(
   if (override?.transferredTo || override?.status === 'expired' || pass.used < 1)
     throw new Error('Остаток абонемента изменён. Отмена требует проверки управляющим.');
   const receipts = (data['visit-bookings'] || []).filter(
-    (r) => r.memberId === String(member.id) && r.passId === passId && r.date === visit.enteredAt,
+    (r) =>
+      r.memberId === String(member.id) &&
+      r.passId === passId &&
+      r.date === visit.enteredAt &&
+      (!visit.eventId || visit.eventId === r.eventId),
   );
+  if (receipts.length > 1 || (visit.eventId && !receipts.length))
+    throw new Error('Не удалось однозначно определить занятие.');
   let next = replaceRecord(data, 'pass-usage', {
     id: `${member.id}:${passId}`,
     memberId: String(member.id),

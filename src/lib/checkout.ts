@@ -6,7 +6,14 @@ export const paymentMethods = [
   'Составная оплата',
 ] as const;
 export type PaymentMethod = (typeof paymentMethods)[number];
-export type PaymentParts = { cash: number; card: number; gift: number; credit: number };
+export type PaymentParts = {
+  cash: number;
+  card: number;
+  gift: number;
+  credit: number;
+  account?: number;
+  corporate?: number;
+};
 const cents = (value: number) => Math.round(value * 100);
 export function saleTotal(price: number, quantity: number, discount: number) {
   if (!Number.isFinite(price) || price < 0) throw new Error('Проверьте цену.');
@@ -24,11 +31,25 @@ export function paymentPlan(
   mixed: PaymentParts,
   giftBalance?: number,
 ): PaymentParts {
-  if (!paymentMethods.includes(method) || !Number.isFinite(total) || total < 0)
+  if (
+    !paymentMethods.includes(method) ||
+    !Number.isFinite(total) ||
+    total < 0 ||
+    !Number.isSafeInteger(cents(total)) ||
+    Math.abs(total * 100 - cents(total)) > 0.00001
+  )
     throw new Error('Выберите способ оплаты.');
   const parts = { cash: 0, card: 0, gift: 0, credit: 0 };
-  if (method === 'Составная оплата') Object.assign(parts, mixed);
-  else
+  if (method === 'Составная оплата') {
+    if (
+      mixed.credit ||
+      Object.keys(mixed).some(
+        (key) => !['cash', 'card', 'gift', 'credit', 'account', 'corporate'].includes(key),
+      )
+    )
+      throw new Error('Банковский кредит доступен только отдельно.');
+    Object.assign(parts, mixed);
+  } else
     parts[
       method === 'Наличные'
         ? 'cash'
@@ -55,4 +76,26 @@ export function paymentPlan(
   )
     throw new Error('Выберите подарочную карту с достаточным остатком.');
   return parts;
+}
+
+export const bankRate = 7;
+export function bankSettlement(total: number) {
+  const full = cents(total);
+  const fee = Math.round((full * bankRate) / 100);
+  return { fee: fee / 100, net: (full - fee) / 100 };
+}
+
+export function splitRemainder(
+  total: number,
+  parts: PaymentParts,
+  changed: keyof PaymentParts,
+  value: number,
+) {
+  const updated = { ...parts, [changed]: value };
+  const auto = changed === 'card' ? 'cash' : 'card';
+  const rest = Object.entries(updated).reduce(
+    (sum, [key, part]) => (key === auto ? sum : sum - cents(part)),
+    cents(total),
+  );
+  return { ...updated, [auto]: Math.max(0, rest) / 100 };
 }
