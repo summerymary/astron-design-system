@@ -1,3 +1,4 @@
+import { paymentDetails } from '../lib/payment-details';
 import { useState } from 'react';
 import type { Member } from '../types';
 import type { DemoRecord } from '../data/workspace';
@@ -85,7 +86,21 @@ export function ClientFinanceJournal({ member, members }: { member: Member; memb
         footerRows={summaryRows}
         tableLabel="Финансовые операции клиента"
         columns={[
-          { key: 'type', label: 'Тип операции' },
+          {
+            key: 'type',
+            label: 'Операция',
+            render: (row) =>
+              row.direction === 'credit'
+                ? 'Поступление'
+                : row.direction === 'debit'
+                  ? 'Списание'
+                  : row.type,
+          },
+          {
+            key: 'method',
+            label: 'Тип оплаты',
+            render: (row) => row.method || (row.group === 'account' ? 'Лицевой счёт' : '—'),
+          },
           {
             key: 'amount',
             label: 'Сумма',
@@ -118,8 +133,13 @@ export function ClientFinanceJournal({ member, members }: { member: Member; memb
             label: 'Финансовая операция',
             render: (row) =>
               row.operationId ? (
-                <Button variant="ghost" size="compact" onClick={() => setSelected(row)}>
-                  {row.operationId}
+                <Button
+                  variant="ghost"
+                  size="compact"
+                  aria-label={`Подробнее об операции ${row.operationId}`}
+                  onClick={() => setSelected(row)}
+                >
+                  Подробнее
                 </Button>
               ) : row.group === 'summary' ? (
                 ''
@@ -165,6 +185,18 @@ export function ClientFinanceJournal({ member, members }: { member: Member; memb
                 <dt>Сотрудник</dt>
                 <dd>{selected.cashier || 'Не указан'}</dd>
               </div>
+              {selected.client && (
+                <div>
+                  <dt>Клиент</dt>
+                  <dd>{selected.client}</dd>
+                </div>
+              )}
+              {Object.entries(paymentDetails(selected)).map(([label, v]) => (
+                <div key={label}>
+                  <dt>{label}</dt>
+                  <dd>{v}</dd>
+                </div>
+              ))}
               {selected.club && (
                 <div>
                   <dt>Клуб</dt>

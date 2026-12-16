@@ -41,6 +41,9 @@ import { planWeekCopy } from '../lib/schedule-copy';
 import { ClientBookingDialog } from './ClientBookingDialog';
 import { WorkspaceProvider } from './WorkspaceProvider';
 import { demoUsers } from '../data/roles';
+import { CancelBookingButton } from './CancelBookingButton';
+import { CancelVisitDialog } from './CancelVisitDialog';
+import { ClientAccountDialog } from './ClientAccountDialog';
 import { NewMemberDialog } from './NewMemberDialog';
 import { ScheduleAttendees } from './ScheduleAttendees';
 import { useWorkspace } from './WorkspaceProvider';
@@ -320,6 +323,8 @@ export function DesignRules() {
   const [exampleBookings, setExampleBookings] = useState<number[]>([]);
   const [copyExample, setCopyExample] = useState(false);
   const [exampleSchedule] = useState(createWorkspaceData);
+  const [cancelExample, setCancelExample] = useState(false);
+  const [accountExample, setAccountExample] = useState(false);
   const [newClientExample, setNewClientExample] = useState(false);
   const [photoExample, setPhotoExample] = useState(false);
   const [fieldExample, setFieldExample] = useState('');
@@ -342,7 +347,17 @@ export function DesignRules() {
           Одинаковое окно в карточке и регистрации. Групповые занятия, резерв или персональная
           запись к закреплённому тренеру.
         </p>
-        <ClientActionButton action="book" onClick={() => setBookingExample(true)} />
+        <div className="ws-actions">
+          <ClientActionButton action="book" onClick={() => setBookingExample(true)} />
+          <WorkspaceProvider>
+            <CancelBookingButton
+              eventId="personal-demo-2"
+              user={demoUsers.find((u) => u.role === 'administrator')!}
+              member={initialMembers.find((m) => m.id === 1003)!}
+              onCancelled={() => setResult('Пример отмены записи. Посещение не списано.')}
+            />
+          </WorkspaceProvider>
+        </div>
       </div>
       {bookingExample && (
         <WorkspaceProvider>
@@ -371,13 +386,41 @@ export function DesignRules() {
       </div>
       <div className="panel ws-panel-body ws-stack">
         <h3>Абонемент для посещения</h3>
-        <p>Только доступные карты. Выбор строки не списывает посещение.</p>
+        <p>Выбор доступной карты не списывает посещение. Отмена требует причины.</p>
+        <Button variant="secondary" onClick={() => setCancelExample(true)}>
+          Отмена посещения — пример
+        </Button>
+        {cancelExample && (
+          <CancelVisitDialog
+            visit={{
+              id: 'demo',
+              memberId: 1001,
+              card: '100001',
+              enteredAt: '2026-11-06T14:30',
+              kind: 'gym',
+              plan: 'Железная карта',
+              clubId: 'central',
+            }}
+            onClose={() => setCancelExample(false)}
+            onConfirm={() => setResult('Пример отмены. Данные не изменены.')}
+          />
+        )}
         <VisitPassList passes={examplePasses} value={examplePassId} onChange={setExamplePassId} />
       </div>
       <div className="panel ws-panel-body ws-stack">
         <h3>Действия и состояния</h3>
         <div className="ws-actions" role="group" aria-label="Действия с клиентом — пример">
-          <ClientActionButton action="book" onClick={() => setBookingExample(true)} />
+          <div className="ws-actions">
+            <ClientActionButton action="book" onClick={() => setBookingExample(true)} />
+            <WorkspaceProvider>
+              <CancelBookingButton
+                eventId="personal-demo-2"
+                user={demoUsers.find((u) => u.role === 'administrator')!}
+                member={initialMembers.find((m) => m.id === 1003)!}
+                onCancelled={() => setResult('Пример отмены записи. Посещение не списано.')}
+              />
+            </WorkspaceProvider>
+          </div>
           <ClientActionButton
             action="visit"
             onClick={() => setResult('Открыт пример регистрации посещения. Посещение не списано.')}
@@ -505,6 +548,21 @@ export function DesignRules() {
         <Button variant="secondary" onClick={() => setNewClientExample(true)}>
           Новый клиент — пример
         </Button>
+        <Button variant="secondary" onClick={() => setAccountExample(true)}>
+          Семейный доступ — пример
+        </Button>
+        {accountExample && (
+          <WorkspaceProvider>
+            <ClientAccountDialog
+              member={initialMembers[0]}
+              members={initialMembers}
+              staff="Демо"
+              clubName="Центральный"
+              initial="family"
+              onClose={() => setAccountExample(false)}
+            />
+          </WorkspaceProvider>
+        )}
         <Button variant="secondary" onClick={() => setPhotoExample(true)}>
           Фото клиента — пример
         </Button>
@@ -521,6 +579,8 @@ export function DesignRules() {
       )}
       {newClientExample && (
         <NewMemberDialog
+          companies={exampleSchedule.companies}
+          staff="Демо"
           members={initialMembers}
           hidePhones
           onClose={() => setNewClientExample(false)}
@@ -531,7 +591,7 @@ export function DesignRules() {
           onCreate={(draft) => {
             setNewClientExample(false);
             setResult(
-              `Пример: отдельная карточка ${draft.fullName}. Данные приложения не изменены.`,
+              `Пример: отдельная карточка ${draft.surname} ${draft.givenName}. Данные приложения не изменены.`,
             );
           }}
           onUpdate={(member) => {

@@ -75,7 +75,9 @@ export function ScheduleDayBoard({
                     >
                       <strong>{event.name}</strong>
                       <span className="schedule-day-meta">
-                        <span>{event.trainer}</span>
+                        <span>
+                          {event.duration} мин · {event.trainer}
+                        </span>
                         <b>
                           {event.status === 'Отменено'
                             ? 'Отменено'

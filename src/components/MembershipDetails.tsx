@@ -1,3 +1,4 @@
+import { CancelVisitDialog } from './CancelVisitDialog';
 import { Field } from './Field';
 import { useState } from 'react';
 import type { Member, Visit, DemoUser } from '../types';
@@ -42,7 +43,7 @@ export function MembershipDetails({
   const [confirm, setConfirm] = useState(false);
   const [error, setError] = useState('');
   const [cancelVisit, setCancelVisit] = useState<Visit | null>(null);
-  const [cancelReason, setCancelReason] = useState('');
+
   const history = membershipVisits(member, pass.id, visits, data);
   const dateTime = (value: string | null) => {
     if (!value) return 'Не указана';
@@ -159,7 +160,7 @@ export function MembershipDetails({
                         size="compact"
                         onClick={() => {
                           setCancelVisit(history.find((v) => v.id === row.id)!);
-                          setCancelReason('');
+
                           setError('');
                         }}
                       >
@@ -325,41 +326,11 @@ export function MembershipDetails({
         />
       )}
       {cancelVisit && onCancelVisit && (
-        <Modal
-          title="Отменить посещение?"
-          subtitle={dateTime(cancelVisit.enteredAt)}
+        <CancelVisitDialog
+          visit={cancelVisit}
           onClose={() => setCancelVisit(null)}
-        >
-          <div className="modal-scroll-body ws-stack">
-            <p>
-              Посещение исчезнет из журнала, списание вернётся на этот абонемент. Причина останется
-              в истории.
-            </p>
-            <Field className="form-field" label={<> Причина отмены * </>}>
-              <textarea value={cancelReason} onChange={(e) => setCancelReason(e.target.value)} />
-            </Field>
-            {error && <Notice tone="warning">{error}</Notice>}
-          </div>
-          <div className="modal-actions">
-            <Button variant="secondary" onClick={() => setCancelVisit(null)}>
-              Назад
-            </Button>
-            <Button
-              variant="danger"
-              disabled={!cancelReason.trim()}
-              onClick={() => {
-                try {
-                  onCancelVisit(pass.id, cancelVisit, cancelReason);
-                  setCancelVisit(null);
-                } catch (err) {
-                  setError((err as Error).message);
-                }
-              }}
-            >
-              Отменить посещение
-            </Button>
-          </div>
-        </Modal>
+          onConfirm={(reason) => onCancelVisit(pass.id, cancelVisit, reason)}
+        />
       )}
     </Modal>
   );

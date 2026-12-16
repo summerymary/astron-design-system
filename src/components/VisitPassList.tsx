@@ -4,18 +4,20 @@ import { quantityLabel } from '../data/membership-kinds';
 import { accessWindowLabel } from '../lib/registration';
 import { MembershipTag } from './MembershipTag';
 
-/** Only eligible passes belong here; unavailable passes are omitted by the caller. */
+/** Blocked passes stay readable, while only eligible IDs are selectable. */
 export function VisitPassList({
   passes,
   value,
   onChange,
   recommendedIds = [],
   categoryNames = {},
+  blocked = {},
 }: {
   passes: DemoSubscription[];
   value: string;
   onChange: (id: string) => void;
   recommendedIds?: string[];
+  blocked?: Record<string, string | null>;
   categoryNames?: Record<string, string>;
 }) {
   const name = useId();
@@ -28,7 +30,8 @@ export function VisitPassList({
             type="radio"
             name={name}
             value={pass.id}
-            checked={value === pass.id}
+            disabled={!!blocked[pass.id]}
+            checked={value === pass.id && !blocked[pass.id]}
             onChange={() => onChange(pass.id)}
           />
           <span className="visit-pass-description">
@@ -56,7 +59,8 @@ export function VisitPassList({
                 ? 'Безлимит'
                 : `Осталось ${quantityLabel(pass.remaining, 'visit')}`}
             </strong>
-            {recommendedIds.includes(pass.id) && (
+            {blocked[pass.id] && <span className="visit-pass-reason">{blocked[pass.id]}</span>}
+            {!blocked[pass.id] && recommendedIds.includes(pass.id) && (
               <span className="visit-pass-recommendation">Подходит к предзаписи</span>
             )}
           </span>

@@ -2,7 +2,10 @@ import { Field } from './Field';
 import type { ReceptionPayment as Payment } from '../lib/reception-operations';
 import { Select } from './Select';
 import { money } from '../data/workspace';
-import { paymentMethods } from '../lib/checkout';
+import { canSpend } from '../lib/shared-accounts';
+import { companyBalance } from '../lib/company-accounts';
+import { getClientProfile } from '../data/clientProfile';
+import { bankRate, bankSettlement, splitRemainder, paymentMethods } from '../lib/checkout';
 import { PaymentMethodPicker } from './PaymentMethodPicker';
 import { useWorkspace } from './WorkspaceProvider';
 import type { Member } from '../types';
@@ -20,6 +23,8 @@ export function ReceptionPayment({
   value,
   onChange,
   total,
+  accounts = false,
+  disabled = false,
   allowSplit = true,
   allowGift = true,
   allowCredit = true,
@@ -30,6 +35,8 @@ export function ReceptionPayment({
   value: Payment;
   onChange: (value: Payment) => void;
   total: number;
+  accounts?: boolean;
+  disabled?: boolean;
   allowSplit?: boolean;
   allowGift?: boolean;
   allowCredit?: boolean;
@@ -41,11 +48,18 @@ export function ReceptionPayment({
   const giftNeeded =
     value.method === 'Подарочная карта' ||
     (value.method === 'Составная оплата' && value.parts.gift > 0);
-  const creditNeeded =
-    value.method === 'В кредит' || (value.method === 'Составная оплата' && value.parts.credit > 0);
+  const creditNeeded = value.method === 'В кредит';
+  const gift = data['gift-cards']?.find((g) => g.id === value.giftId && g.status === 'Активна');
+  const company =
+    accounts && member
+      ? data.companies.find((c) => c.id === member.companyId && c.status === 'Активна')
+      : undefined;
+  const owners = accounts && member ? members.filter((o) => canSpend(data, o, member)) : [];
+  const owner = owners.find((o) => String(o.id) === (value.accountOwnerId || String(member?.id)));
+  const bank = bankSettlement(total);
   const canChooseClient = !!member || members.length > 0;
   return (
-    <fieldset className="reception-payment ws-stack">
+    <fieldset disabled={disabled} className="reception-payment ws-stack">
       <legend>Оплата · {money(total)}</legend>
       <PaymentMethodPicker
         value={value.method}
@@ -60,73 +74,132 @@ export function ReceptionPayment({
           onChange({
             ...value,
             method,
+            confirmedCompany: '',
+            giftId: '',
+            giftNumber: '',
+            accountOwnerId: '',
             ...(method !== value.method ? { memberId: '', client: '' } : {}),
             parts: { cash: 0, card: method === 'Составная оплата' ? total : 0, gift: 0, credit: 0 },
           })
         }
       />
       {value.method === 'Составная оплата' && (
-        <div className="reception-payment-parts">
-          {(
-            [
-              'cash',
-              'card',
-              ...(allowGift ? ['gift'] : []),
-              ...(allowCredit && canChooseClient ? ['credit'] : []),
-            ] as (keyof Payment['parts'])[]
-          ).map((key) => (
-            <Field
-              key={key}
-              label={
-                {
-                  cash: 'Наличными, ₽',
-                  card: 'Картой, ₽',
-                  gift: 'Подарочной картой, ₽',
-                  credit: 'В кредит, ₽',
-                }[key]
-              }
-            >
-              <input
-                type="number"
-                min="0"
-                step="0.01"
-                value={value.parts[key]}
-                onChange={(event) =>
+        <>
+          {owner && owners.length > 1 && (
+            <Field label="С чьего счёта списать">
+              <Select
+                value={String(owner.id)}
+                onChange={(e) =>
                   onChange({
                     ...value,
-                    parts: { ...value.parts, [key]: Number(event.target.value) },
+                    accountOwnerId: e.target.value,
+                    parts: splitRemainder(total, value.parts, 'account', 0),
                   })
                 }
-              />
+              >
+                {owners.map((person) => (
+                  <option key={person.id} value={String(person.id)}>
+                    {clientName(person)} · {person.id === member?.id ? 'Личный' : 'Семейный'}
+                  </option>
+                ))}
+              </Select>
             </Field>
-          ))}
-        </div>
+          )}
+          <div className="reception-payment-parts">
+            {(
+              [
+                'cash',
+                'card',
+                ...(allowGift ? ['gift'] : []),
+                ...(owner ? ['account'] : []),
+                ...(company ? ['corporate'] : []),
+              ] as Exclude<keyof Payment['parts'], 'credit'>[]
+            ).map((key) => (
+              <Field
+                key={key}
+                label={
+                  {
+                    cash: 'Наличными, ₽',
+                    card: 'Картой, ₽',
+                    gift: 'Подарочной картой, ₽',
+                    account: 'Лицевой счёт, ₽',
+                    corporate: 'Корпоративный счёт, ₽',
+                  }[key]
+                }
+                hint={
+                  key === 'account' && owner
+                    ? clientName(owner) + ' · ' + money(getClientProfile(owner, data).balance)
+                    : key === 'corporate' && company
+                      ? company.name + ' · ' + money(companyBalance(data, company.id) / 100)
+                      : undefined
+                }
+              >
+                <input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  value={value.parts[key] ?? 0}
+                  onFocus={(e) => e.target.select()}
+                  onChange={(e) =>
+                    onChange({
+                      ...value,
+                      confirmedCompany: '',
+                      parts: splitRemainder(total, value.parts, key, Number(e.target.value)),
+                    })
+                  }
+                />
+              </Field>
+            ))}
+          </div>
+          <p className="form-note">
+            Остаток рассчитывается на карту. При изменении суммы по карте остаток переносится в
+            наличные.
+          </p>
+          {company && (value.parts.corporate || 0) > 0 && (
+            <label className="registration-supervision-check">
+              <input
+                type="checkbox"
+                checked={value.confirmedCompany === company.id}
+                onChange={(e) =>
+                  onChange({ ...value, confirmedCompany: e.target.checked ? company.id : '' })
+                }
+              />
+              Подтверждаю списание {money(value.parts.corporate!)} со счёта {company.account} ·{' '}
+              {company.name}
+            </label>
+          )}
+        </>
       )}
       {giftNeeded && (
-        <Field label="Подарочная карта" hint="Сумма списывается с остатка выбранной карты">
-          <Select
-            searchable
-            value={value.giftId || ''}
-            onChange={(event) => onChange({ ...value, giftId: event.target.value })}
-          >
-            <option value="">Выберите подарочную карту</option>
-            {(data['gift-cards'] || [])
-              .filter((row) => row.status === 'Активна')
-              .map((row) => (
-                <option key={row.id} value={row.id}>
-                  {row.name} · остаток {money(row.balance)}
-                </option>
-              ))}
-          </Select>
+        <Field
+          label="Номер подарочной карты"
+          hint={gift ? 'Остаток — ' + money(gift.balance) : 'Демокарта для проверки — DEMO-1001'}
+          error={
+            value.giftNumber && !gift ? 'Активная карта с таким номером не найдена.' : undefined
+          }
+        >
+          <input
+            type="text"
+            placeholder="DEMO-1001"
+            value={value.giftNumber ?? gift?.name ?? ''}
+            onChange={(e) => {
+              const number = e.target.value;
+              const found = data['gift-cards']?.find(
+                (g) =>
+                  g.status === 'Активна' && g.name.toUpperCase() === number.trim().toUpperCase(),
+              );
+              onChange({ ...value, giftNumber: number, giftId: found?.id || '' });
+            }}
+          />
         </Field>
       )}
       {creditNeeded && (
         <>
           {member ? (
-            <Notice>Задолженность будет записана на {clientName(member)}.</Notice>
+            <Notice>Покупатель — {clientName(member)}.</Notice>
           ) : value.memberId ? (
             <Notice>
-              Задолженность будет записана на {value.client}.{' '}
+              Покупатель — {value.client}.{' '}
               <Button
                 variant="ghost"
                 onClick={() => onChange({ ...value, memberId: '', client: '' })}
@@ -149,21 +222,15 @@ export function ReceptionPayment({
             </div>
           )}
           <p className="form-note">
-            Кредит фиксирует долг клиента. Оплата деньгами пока не поступает.
+            Клиент платит {money(total)}. Комиссия банка {bankRate}% · {money(bank.fee)}. Клуб
+            получит {money(bank.net)}. Долга перед клубом нет.
           </p>
         </>
       )}
       {allowCredit && !canChooseClient && (
         <p className="form-note">Кредит доступен при продаже с выбранным клиентом.</p>
       )}
-      <label className="registration-supervision-check">
-        <input
-          type="checkbox"
-          checked={value.receipt}
-          onChange={(event) => onChange({ ...value, receipt: event.target.checked })}
-        />
-        Демонстрационный чек
-      </label>
+      <p className="form-note">Демочек формируется автоматически.</p>
     </fieldset>
   );
 }
