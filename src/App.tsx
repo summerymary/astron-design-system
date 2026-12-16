@@ -4,8 +4,9 @@ import { ThemeSelect } from './components/ThemeSelect';
 import { appearanceSearch } from './lib/visual-style';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { NewMemberDialog } from './components/NewMemberDialog';
-import { findMemberDuplicates, memberContactError } from './lib/member-duplicates';
-import type { NewMemberDraft } from './lib/member-duplicates';
+import { findMemberDuplicates } from './lib/member-duplicates';
+import { newMember, recordName, recordProblem } from './lib/member-record';
+import type { MemberRecordDraft } from './lib/member-record';
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -493,6 +494,10 @@ export function App() {
       memberId: member.id,
       card: member.cardNumber ?? memberCards[member.id] ?? String(member.id + 99000),
       enteredAt: time,
+      eventId: context?.eventId,
+      trainer: context
+        ? workspace.data.events.find((e) => e.id === context.eventId)?.trainer
+        : undefined,
       kind,
       plan: passName || member.plan,
       passId,
@@ -522,33 +527,50 @@ export function App() {
     );
     notify(`Посещение зарегистрировано · ${member.name}`);
   };
-  const addMember = (draft: NewMemberDraft, reviewed: boolean) => {
+  const reverseVisit = (member: Member, passId: string, visit: Visit, reason: string) => {
+    const actual = members.find((m) => m.id === member.id);
+    if (!actual) throw new Error('Клиент не найден.');
+    workspace.transact((current) =>
+      cancelMembershipVisit(current, {
+        member: actual,
+        passId,
+        visit,
+        visits,
+        reason,
+        stamp: demoStamp(nextDemoNow()),
+        canOperate: role === 'administrator' || managingRole,
+      }),
+    );
+    setVisits((current) => current.filter((v) => v.id !== visit.id));
+    setMembers((current) =>
+      current.map((m) =>
+        m.id === member.id
+          ? {
+              ...m,
+              visits: Math.max(0, m.visits - 1),
+              initialPassVisits: m.initialPassVisits ?? m.visits,
+            }
+          : m,
+      ),
+    );
+    notify('Посещение отменено, списание возвращено');
+  };
+  const addMember = (draft: MemberRecordDraft, reviewed: boolean) => {
     if (!currentRole.canAddMembers) return 'Добавление клиента недоступно в этой роли.';
-    const problem = memberContactError(draft);
+    const problem = recordProblem(draft, workspace.data.companies, DEMO_DAY);
     if (problem) return problem;
-    if (findMemberDuplicates(members, draft).length && !reviewed)
+    if (
+      findMemberDuplicates(members, { ...draft, fullName: recordName(draft) }).length &&
+      !reviewed
+    )
       return 'Проверьте существующие карточки перед созданием отдельного клиента.';
-    const name = draft.fullName.trim();
-    const newMember: Member = {
-      id: Math.max(1000, ...members.map((m) => m.id)) + 1,
-      name,
-      fullName: name,
-      email: draft.email.trim(),
-      phone: draft.phone.trim() || 'Не указан',
-      birthDate: draft.birthDate,
-      photoDataUrl: draft.photoDataUrl,
-      plan: 'Без абонемента',
-      status: 'active',
-      joined: DEMO_DAY.split('-').reverse().join('.'),
-      expires: '',
-      visits: 0,
-      color: 'sage',
-    };
-    setMembers((prev) => [newMember, ...prev]);
+    const created = newMember(draft, currentUser.name, DEMO_DAY, members, memberCards);
+    setMembers((prev) => [created, ...prev]);
     setModal(null);
-    setScenario('default');
-    setPage('members');
-    notify(`${name} — клиент добавлен`);
+    openMember(created);
+    notify(
+      created.name + (created.photoDataUrl ? ' — клиент добавлен' : ' — клиент добавлен без фото'),
+    );
   };
   const reset = () => {
     sectionHistory.current = [];
@@ -1171,32 +1193,9 @@ export function App() {
                         visits={visits.filter((v) => v.memberId === selectedMember.id)}
                         clubName={club.name}
                         canOperate={role === 'administrator' || managingRole}
-                        onCancelVisit={(passId, visit, reason) => {
-                          workspace.transact((current) =>
-                            cancelMembershipVisit(current, {
-                              member: selectedMember,
-                              passId,
-                              visit,
-                              visits,
-                              reason,
-                              stamp: demoStamp(nextDemoNow()),
-                              canOperate: role === 'administrator' || managingRole,
-                            }),
-                          );
-                          setVisits((current) => current.filter((v) => v.id !== visit.id));
-                          setMembers((current) =>
-                            current.map((m) =>
-                              m.id === selectedMember.id
-                                ? {
-                                    ...m,
-                                    visits: Math.max(0, m.visits - 1),
-                                    initialPassVisits: m.initialPassVisits ?? m.visits,
-                                  }
-                                : m,
-                            ),
-                          );
-                          notify('Посещение отменено, списание возвращено');
-                        }}
+                        onCancelVisit={(passId, visit, reason) =>
+                          reverseVisit(selectedMember, passId, visit, reason)
+                        }
                         canSell={role === 'accountant'}
                         user={currentUser}
                         scenario={scenario}
@@ -1284,7 +1283,7 @@ export function App() {
                       saleTraining={saleTraining}
                       saleTrainerId={saleTrainerId}
                       onRecord={setRecordId}
-                      member={sectionMember}
+                      member={members.find((m) => m.id === sectionMember?.id) ?? null}
                       members={members}
                       visits={visits}
                       clubName={club.name}
@@ -1294,12 +1293,52 @@ export function App() {
                       navigate={openModule}
                       screenLocked={screenLocked}
                       onMember={openMember}
+                      onImport={
+                        currentRole.canAddMembers
+                          ? (updated, linked, comment) => {
+                              const createdAt = demoStamp(nextDemoNow());
+                              workspace.transact((current) => ({
+                                ...current,
+                                comments: [
+                                  ...(current.comments || []),
+                                  ...(comment
+                                    ? linked.map((m) => ({
+                                        id: crypto.randomUUID(),
+                                        memberId: String(m.id),
+                                        author: currentUser.name,
+                                        text: comment,
+                                        createdAt,
+                                      }))
+                                    : []),
+                                ],
+                                logs: [
+                                  ...(current.logs || []),
+                                  ...linked.map((m) => ({
+                                    id: crypto.randomUUID(),
+                                    memberId: String(m.id),
+                                    companyId: m.companyId!,
+                                    name: 'Привязка сотрудника',
+                                    description: 'Импорт сотрудников компании',
+                                    user: currentUser.name,
+                                    date: createdAt,
+                                    status: 'Выполнено',
+                                  })),
+                                ],
+                              }));
+                              setMembers(updated);
+                            }
+                          : undefined
+                      }
+                      onReverseVisit={
+                        role === 'administrator' || managingRole ? reverseVisit : undefined
+                      }
                       onRegister={createVisit}
                       onBack={backFromSection}
                     />
                   ) : page === 'overview' ? (
                     role === 'trainer' ? (
                       <TrainerHome
+                        visits={visits}
                         user={currentUser}
                         members={members}
                         clubName={club.name}
@@ -1314,7 +1353,7 @@ export function App() {
                     ) : role === 'accountant' ? (
                       <AccountingHome navigate={openModule} clubName={club.name} />
                     ) : role !== 'administrator' ? (
-                      <RoleOverview user={currentUser} />
+                      <RoleOverview user={currentUser} navigate={openModule} />
                     ) : (
                       <AdminOverview key={workstationId} />
                     )
@@ -1462,6 +1501,8 @@ export function App() {
       )}
       {modal === 'add' && (
         <NewMemberDialog
+          companies={workspace.data.companies}
+          staff={currentUser.name}
           members={members}
           hidePhones={role === 'administrator'}
           onClose={closeModal}
@@ -1474,18 +1515,7 @@ export function App() {
             if (!currentRole.canAddMembers || !members.some((member) => member.id === updated.id))
               return 'Обновление клиента недоступно.';
             setMembers((previous) =>
-              previous.map((member) =>
-                member.id === updated.id
-                  ? {
-                      ...member,
-                      name: updated.name,
-                      fullName: updated.fullName,
-                      birthDate: updated.birthDate,
-                      phone: updated.phone,
-                      email: updated.email,
-                    }
-                  : member,
-              ),
+              previous.map((member) => (member.id === updated.id ? updated : member)),
             );
             setModal(null);
             openMember(updated);
