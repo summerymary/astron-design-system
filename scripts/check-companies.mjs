@@ -1,18 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import ts from 'typescript';
-const cache = new Map();
-async function load(url) {
-  if (cache.has(String(url))) return cache.get(String(url));
-  let code = ts.transpileModule(await readFile(url, 'utf8'), {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
-  }).outputText;
-  for (const match of [...code.matchAll(/from ['"]([^'"]+)['"]/g)])
-    code = code.replace(match[0], `from '${await load(new URL(match[1] + '.ts', url))}'`);
-  const result = `data:text/javascript;base64,${Buffer.from(code).toString('base64')}`;
-  cache.set(String(url), result);
-  return result;
-}
+import { load } from './load-test-module.mjs';
 const { topUpCompany, companyBalance, companyTopUpCents } = await import(
   await load(new URL('../src/lib/company-accounts.ts', import.meta.url))
 );
@@ -93,7 +80,7 @@ assert.equal(
   cashBalance(journal, 'Центральный', '2026-11-06'),
   'Card does not change drawer',
 );
-assert.equal(card.receipts.length, next.receipts.length);
+assert.equal(card.receipts.length, next.receipts.length + 1, 'Deposit always creates one receipt');
 assert.ok(
   filterCashJournal(cardJournal, '2026-11-06', 'Центральный', 'card').some(
     (row) => row.id === cardRequest.id,
@@ -163,3 +150,136 @@ assert.deepEqual(data, original, 'Rejected operations leave all data intact');
 console.log(
   'Company checks passed: scope/roles, cents, duplicate protection, atomic cash/account/receipt/audit, card drawer isolation, archived accounts and closed shifts.',
 );
+
+{
+  const use = async (name) =>
+    import(await load(new URL('../src/lib/' + name + '.ts', import.meta.url)));
+  const { recordDraft, memberPhoneMask, recordProblem, memberDetails, newMember, benefitStatus } =
+    await use('member-record');
+  const { employeeCsv, importEmployees, previewEmployees } = await use('company-members');
+  const { canSpend, changeAccess, topUpPersonal } = await use('shared-accounts');
+  const { paidOperation } = await use('reception-operations');
+  const { clientFinanceTotals, accountBalance } = await use('client-finance');
+  const { cashFlow } = await use('cash');
+  const date = '2026-11-06',
+    staff = 'Демо',
+    company = data.companies[0];
+  const draft = {
+    ...recordDraft(),
+    surname: 'Проверкина',
+    givenName: 'Нина',
+    companyId: company.id,
+  };
+  assert.match(recordProblem(draft, data.companies, date), /пол/);
+  draft.gender = 'Женский';
+  assert.equal(recordProblem(draft, data.companies, date), null);
+  for (const phone of ['89991002030', '9991002030', '+7 (999) 100-20-30'])
+    assert.equal(memberPhoneMask(phone), '+7 (999) 100-20-30');
+  assert.match(
+    recordProblem({ ...draft, phone: '+7 (999) 100-20-3' }, data.companies, date),
+    /телефон/,
+  );
+  assert.match(
+    recordProblem({ ...draft, companyId: 'company-archive' }, data.companies, date),
+    /компанию/,
+  );
+  const proof = {
+    ...draft,
+    category: 'Многодетная семья',
+    document: 'Один на семью',
+    expires: date,
+    verified: true,
+  };
+  const verified = memberDetails(proof, staff, date).benefit;
+  assert.equal(benefitStatus(verified, date), 'Подтверждена');
+  assert.equal(benefitStatus(verified, '2026-11-07'), 'Срок истёк');
+  assert.equal(
+    recordProblem({ ...proof, document: '' }, data.companies, date),
+    'Для подтверждения укажите документ о льготе.',
+  );
+  const members = [
+    { ...newMember(proof, staff, date, [], {}), id: 2010 },
+    { ...newMember({ ...proof, givenName: 'Маша' }, staff, date, [], {}), id: 2011 },
+  ];
+  const [owner, buyer] = members;
+  assert.equal(owner.cardNumber, '');
+  assert.equal(buyer.benefit.document, owner.benefit.document);
+  const csv = employeeCsv(members);
+  assert.equal(previewEmployees(csv, company, [], date).length, 2);
+  assert.throws(() => importEmployees(csv, company, members, date, staff, {}, {}), /сотрудника/);
+  const file = importEmployees(csv, company, [], date, staff, {}, {});
+  assert.equal(file.updated.length, 2);
+  const existing = { ...owner, companyId: undefined, plan: 'Действующий', cardNumber: '321' };
+  const review = importEmployees(
+    csv,
+    company,
+    [existing],
+    date,
+    staff,
+    {},
+    { 2: String(existing.id) },
+  );
+  assert.equal(review.linked[0].plan, existing.plan);
+  assert.equal(review.linked[0].cardNumber, '321');
+  assert.equal(existing.companyId, undefined);
+  assert.throws(() =>
+    importEmployees(csv, company, members, date, staff, {}, { 2: String(owner.id) }),
+  );
+  const stamp = date + 'T15:00';
+  assert.ok(!canSpend(data, owner, buyer));
+  const shared = changeAccess(data, owner, buyer, true, stamp, staff, 'a1');
+  const funded = topUpPersonal(
+    shared,
+    owner,
+    buyer,
+    '500.10',
+    'Наличные',
+    'Центральный',
+    stamp,
+    staff,
+    'test-add',
+  );
+  assert.equal(accountBalance(0, owner.id, funded), 500.1);
+  const sale = {
+    id: 'test-sale',
+    name: 'Абонемент',
+    memberId: String(buyer.id),
+    client: buyer.name,
+    date,
+    time: '15:01',
+    cashier: staff,
+    club: 'Центральный',
+  };
+  const split = {
+    method: 'Составная оплата',
+    parts: { cash: 0.1, card: 50, gift: 50, credit: 0, account: 20, corporate: 100 },
+    giftId: 'gift-demo-1',
+    accountOwnerId: String(owner.id),
+    confirmedCompany: company.id,
+  };
+  const snapshot = structuredClone(funded);
+  const submit = (input, payment) => paidOperation(input, sale, 220.1, payment, members);
+  for (const bad of [
+    { ...split, confirmedCompany: '' },
+    { ...split, giftId: 'missing' },
+    { ...split, accountOwnerId: '1001' },
+  ])
+    assert.throws(() => submit(funded, bad));
+  const spent = submit(funded, split);
+  assert.deepEqual(funded, snapshot);
+  assert.equal(accountBalance(0, owner.id, spent), 480.1);
+  assert.equal(companyBalance(spent, company.id), companyBalance(data, company.id) - 10000);
+  assert.equal(spent['gift-cards'].find((r) => r.id === split.giftId).balance, '2950');
+  assert.equal(cashFlow(cashJournal([spent.ledger.at(-1)], [])[0]).income, 5010);
+  assert.equal(spent['client-account-movements'].at(-1).buyerId, String(buyer.id));
+  assert.throws(() => submit(spent, split));
+  assert.throws(() => submit(changeAccess(funded, owner, buyer, false, stamp, staff, 'a2'), split));
+  const bank = paidOperation(funded, sale, 900, { method: 'В кредит', parts: {}, receipt: false });
+  assert.equal(bank.ledger.at(-1).bankFee, '63');
+  assert.equal(bank.receipts.at(-1).total, '900');
+  assert.equal(clientFinanceTotals(buyer, members, bank).debt, 0);
+  assert.equal(cashFlow(cashJournal([bank.ledger.at(-1)], [])[0]).income, 83700);
+  console.log(
+    'Registration, company CSV, shared proof, family access, atomic split, credit commission and cash reconciliation passed.',
+  );
+}

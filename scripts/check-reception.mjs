@@ -340,10 +340,10 @@ const creditSale = retailSale(
   { ...payment, method: 'В кредит', memberId: '1001', client: 'Демо-клиент' },
 );
 assert.equal(creditSale.ledger.at(-1).memberId, '1001');
-assert.equal(creditSale.ledger.at(-1).amount, '0');
-assert.equal(Number(creditSale.receivables.at(-1).amount), productTotal);
-assert.equal(creditSale.receivables.at(-1).memberId, '1001');
-assert.equal(creditSale.ledger.at(-1).status, 'В долг');
+assert.equal(creditSale.ledger.at(-1).amount, String(productTotal));
+assert.equal(creditSale.ledger.at(-1).bankFee, String(Math.round(productTotal * 7) / 100));
+assert.deepEqual(creditSale.receivables, paymentData.receivables);
+assert.equal(creditSale.ledger.at(-1).status, 'Оплачено');
 const mixedSale = retailSale(
   paymentData,
   { [productForPayment.id]: 1 },
@@ -351,12 +351,13 @@ const mixedSale = retailSale(
   {
     ...extendedGift,
     method: 'Составная оплата',
-    parts: { cash: 0.29, card: 0, gift: productTotal - 1, credit: 0.71 },
+    parts: { cash: 0.29, card: 0.71, gift: productTotal - 1, credit: 0 },
     memberId: '1001',
     client: 'Демо-клиент',
   },
 );
-assert.equal(mixedSale.receivables.at(-1).amount, '0.71');
+assert.deepEqual(mixedSale.receivables, paymentData.receivables);
+assert.equal(mixedSale.ledger.at(-1).cardAmount, '0.71');
 assert.equal(mixedSale.ledger.at(-1).cashAmount, '0.29');
 assert.equal(
   Math.round(Number(mixedSale['gift-cards'][0].balance) * 100),
@@ -373,7 +374,8 @@ const barPayment = barSale(
   { ...payment, method: 'В кредит', memberId: '1001', client: 'Демо-клиент' },
 );
 assert.equal(barPayment.ledger.at(-1).category, 'Бар');
-assert.equal(barPayment.receivables.at(-1).memberId, '1001');
+assert.deepEqual(barPayment.receivables, paymentData.receivables);
+assert.equal(barPayment.ledger.at(-1).memberId, '1001');
 assert.equal(
   Number(barPayment.products.find((row) => row.id === barProduct.id).stock),
   Number(barProduct.stock) - 1,
@@ -397,8 +399,8 @@ const creditGift = issueGift(
   { ...payment, method: 'В кредит', memberId: '1001', client: 'Демо-клиент' },
 );
 assert.equal(creditGift['gift-cards'].find((row) => row.id === 'gift-on-credit').balance, '300');
-assert.equal(creditGift.receivables.at(-1).memberId, '1001');
-assert.equal(creditGift.receivables.at(-1).amount, '300');
+assert.deepEqual(creditGift.receivables, paymentData.receivables);
+assert.equal(creditGift.ledger.at(-1).bankNet, '279');
 const creditRestore = paidOperation(
   paymentData,
   {
@@ -412,11 +414,11 @@ const creditRestore = paidOperation(
   { ...payment, method: 'В кредит', memberId: '1002', client: 'Другой клиент' },
 );
 assert.equal(
-  creditRestore.receivables.at(-1).memberId,
+  creditRestore.ledger.at(-1).memberId,
   '1001',
   'A fixed card owner takes priority over draft recipient',
 );
-assert.equal(creditRestore.receivables.at(-1).amount, '100');
+assert.equal(creditRestore.ledger.at(-1).bankNet, '93');
 
 // Reissue is a same-client recalculation, independent of legacy recipient transfers.
 const {
@@ -620,10 +622,23 @@ const debtResult = reissueMembership(
   operator,
   true,
 );
-assert.equal(debtResult.ledger.at(-1).amount, '0');
-assert.equal(debtResult.receivables.at(-1).amount, '200');
+assert.equal(debtResult.ledger.at(-1).amount, '200');
+assert.equal(debtResult.ledger.at(-1).bankNet, '186');
+assert.deepEqual(debtResult.receivables, reissueData.receivables);
 const debtInput = { ...reissueInput, passId: 'reissued:test-reissue', mode: 'days' };
-assert.throws(() => quoteReissue(debtResult, reissueMember, debtInput), /задолженность/);
+assert.doesNotThrow(() => quoteReissue(debtResult, reissueMember, debtInput));
+const legacyDebt = {
+  ...debtResult,
+  receivables: [
+    {
+      memberId: String(reissueMember.id),
+      saleId: debtResult.ledger.at(-1).id,
+      amount: '200',
+      status: 'Не погашено',
+    },
+  ],
+};
+assert.throws(() => quoteReissue(legacyDebt, reissueMember, debtInput), /задолженность/);
 const giftFailure = {
   ...runInput,
   payment: { ...payment, method: 'Подарочная карта', giftId: 'missing' },
@@ -695,7 +710,8 @@ assert.equal(
   clientFinanceTotals(reissueMember, [reissueMember, ambiguousMember], financeData).debt,
   20,
 );
-assert.equal(clientFinanceTotals(reissueMember, [reissueMember], debtResult).debt, 200);
+assert.equal(clientFinanceTotals(reissueMember, [reissueMember], debtResult).debt, 0);
+assert.equal(clientFinanceTotals(reissueMember, [reissueMember], legacyDebt).debt, 200);
 assert.equal(
   clientFinanceRows(reissueMember, [reissueMember], cheapResult, 0).filter(
     (row) => row.group === 'account',

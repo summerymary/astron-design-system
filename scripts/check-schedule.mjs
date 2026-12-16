@@ -1,23 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-import ts from 'typescript';
-
+import { load as loadModule } from './load-test-module.mjs';
 async function load(path) {
-  const source = await readFile(new URL(path, import.meta.url), 'utf8');
-  let compiled = ts.transpileModule(source, {
-    compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
-  }).outputText;
-  if (path.endsWith('schedule-copy.ts')) {
-    const dependency = ts.transpileModule(
-      await readFile(new URL('../src/lib/schedule.ts', import.meta.url), 'utf8'),
-      {
-        compilerOptions: { target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.ES2022 },
-      },
-    ).outputText;
-    const url = `data:text/javascript;base64,${Buffer.from(dependency).toString('base64')}`;
-    compiled = compiled.replace(/from ['"]\.\/schedule['"]/g, `from ${JSON.stringify(url)}`);
-  }
-  return import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+  return import(await loadModule(new URL(path, import.meta.url)));
 }
 const rules = await load('../src/lib/schedule.ts');
 const { createWorkspaceData } = await load('../src/data/workspace.ts');
@@ -537,5 +521,153 @@ for (const band of rules.OCCUPANCY_SCALE)
   );
   console.log(
     'Week copy checks passed: arbitrary week normalization, immutable preview, preserved slots, cleared participants, excluded personal/cancelled sessions, conflict checks, duplicate protection and invalid/empty inputs.',
+  );
+}
+
+const { demoUsers } = await load('../src/data/roles.ts');
+const admin = demoUsers.find((u) => u.role === 'administrator');
+{
+  const { amendSchedule, publishSchedule, previousSchedule } = await load(
+    '../src/lib/schedule-changes.ts',
+  );
+  const club = 'Центральный',
+    at = '2026-11-06T14:35',
+    director = demoUsers.find((u) => u.role === 'club-director');
+  const rooms = data.rooms.filter((r) => r.club === club && r.status !== 'В архиве');
+  const a = {
+    id: 'a',
+    club,
+    day: '2026-11-07',
+    name: 'А',
+    trainer: 'Первый',
+    time: '09:00',
+    room: rooms[0].name,
+    duration: '50',
+    capacity: '2',
+    attendees: '1001',
+    booked: '1',
+    status: 'Запись открыта',
+  };
+  const b = {
+    ...a,
+    id: 'b',
+    name: 'Б',
+    trainer: 'Второй',
+    time: '11:00',
+    room: rooms[1].name,
+    attendees: '1002',
+  };
+  const c = { ...a, id: 'c', day: '2026-11-08' };
+  const d = { ...a, id: 'd', day: '2026-11-09' };
+  const source = { ...data, events: [a, b, c, d], notifications: [] };
+  const original = structuredClone(source);
+  const stage = (request, changes = []) =>
+    amendSchedule(
+      source,
+      changes,
+      { id: 'a', otherId: 'b', scope: 'one', ...request },
+      club,
+      director,
+      at,
+    );
+  const change = stage({ action: 'time' });
+  assert.deepEqual(
+    change.map((e) => [e.after.time, e.after.attendees]),
+    [
+      ['11:00', '1001'],
+      ['09:00', '1002'],
+    ],
+  );
+  assert.deepEqual(
+    stage({ action: 'room' }).map((e) => e.after.room),
+    [b.room, a.room],
+  );
+  const dates = stage({ action: 'edit', trainer: 'Третий', scope: 'range', through: c.day });
+  assert.equal(dates.length, 2);
+  const override = stage({ id: 'c', action: 'cancel' }, dates);
+  const edited = publishSchedule(source, override, club, director, at, 'one');
+  assert.equal(edited.events[0].trainer, 'Третий');
+  assert.equal(edited.events[2].status, 'Отменено');
+  assert.equal(edited.events[3].trainer, a.trainer);
+  assert.equal(edited.notifications.length, 2);
+  const previous = previousSchedule(edited, club);
+  const restored = publishSchedule(edited, previous, club, director, at, 'return');
+  assert.deepEqual(restored.events, source.events);
+  assert.throws(
+    () =>
+      publishSchedule(
+        { ...edited, events: edited.events.map((e) => (e.id === 'c' ? { ...e, booked: '5' } : e)) },
+        previous,
+        club,
+        director,
+        at,
+        'stale',
+      ),
+    /изменились/,
+  );
+  const removed = publishSchedule(
+    source,
+    stage({ action: 'delete' }),
+    club,
+    director,
+    at,
+    'remove',
+  );
+  assert.equal(previousSchedule(removed, club).length, 0);
+  assert.equal(stage({ action: 'delete', scope: 'future' }).length, 3);
+  assert.throws(
+    () =>
+      publishSchedule(
+        { ...source, events: [{ ...a, attendees: '1003' }, b] },
+        change,
+        club,
+        director,
+        at,
+        'two',
+      ),
+    /изменились/,
+  );
+  assert.throws(
+    () =>
+      publishSchedule(
+        { ...source, events: [a, b, { ...b, id: 'conflict', trainer: a.trainer, club: 'Другой' }] },
+        change,
+        club,
+        director,
+        at,
+        'two',
+      ),
+    /У тренера/,
+  );
+  assert.throws(() => publishSchedule(source, change, club, admin, at, 'three'), /Нет доступа/);
+  assert.deepEqual(source, original);
+  console.log(
+    'Schedule draft isolation, exceptions, swaps, access, rechecks and final notifications passed.',
+  );
+}
+{
+  const { cancelBooking } = await load('../src/lib/booking-cancellation.ts');
+  const personal = data.events.find((r) => r.id === 'personal-demo-2');
+  const at = '2026-11-06T14:35',
+    member = { id: 1003 };
+  const cancel = (e, client = member, user = admin) =>
+    cancelBooking({ ...data, events: [e] }, e.id, client, user, at);
+  assert.equal(cancel(personal).status, 'Отменено');
+  assert.equal(cancel({ ...personal, present: '1003' }), null);
+  assert.equal(cancel({ ...personal, time: '13:05' }), null);
+  assert.equal(cancel(personal, { id: 1001 }), null);
+  assert.equal(
+    cancel(
+      personal,
+      member,
+      demoUsers.find((u) => u.role === 'trainer'),
+    ),
+    null,
+  );
+  const group = { ...personal, kind: 'group', attendees: '1003,1002', capacity: '2', booked: '2' };
+  assert.equal(cancel(group).attendees, '1002');
+  assert.equal(cancel(group).status, 'Запись открыта');
+  console.log(
+    'Cancellation affects only a future booking and preserves the group, participants and registered visits.',
   );
 }
